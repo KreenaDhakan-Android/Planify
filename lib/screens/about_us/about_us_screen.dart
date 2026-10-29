@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:planify/core/constants/app_colors.dart';
 
@@ -111,7 +110,7 @@ class AboutUsScreen extends StatelessWidget {
     return Column(
       children: [
         Image.asset(
-          'assets/images/finallogo.png',
+          'assets/images/app_logo.png',
           width: logoSize,
           height: logoSize,
           fit: BoxFit.contain,

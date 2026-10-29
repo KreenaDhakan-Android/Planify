@@ -17,8 +17,6 @@ class BottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BottomAppBar(
-      shape: const CircularNotchedRectangle(),
-      notchMargin: 8,
       color: AppColors.surface,
       child: Center(
         child: ConstrainedBox(
@@ -40,16 +38,20 @@ class BottomNavBar extends StatelessWidget {
                   'Calendar',
                   index: 1,
                 ),
-                const SizedBox(width: 40),
                 _navItem(
                   Icons.bar_chart,
                   'Stats',
+                  index: 3,
+                ),
+                _navItem(
+                  Icons.sticky_note_2_outlined,
+                  'Notes',
                   index: 2,
                 ),
                 _navItem(
                   Icons.person_outline,
                   'Profile',
-                  index: 3,
+                  index: 4,
                 ),
               ],
             ),
@@ -65,32 +67,38 @@ class BottomNavBar extends StatelessWidget {
         required int index,
       }) {
     final active = selectedIndex == index;
+
     final color = active
         ? AppColors.primaryDark
         : AppColors.textSecondary;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onTabSelected(index),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: color,
-            size: 22,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          onTabSelected(index);
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
               color: color,
-              fontSize: 10,
-              fontWeight:
-              active ? FontWeight.w600 : FontWeight.normal,
+              size: 22,
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 10,
+                fontWeight:
+                active ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

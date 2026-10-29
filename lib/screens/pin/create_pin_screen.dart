@@ -1,9 +1,11 @@
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:planify/core/constants/app_colors.dart';
+import 'package:planify/screens/home/home_screen.dart';
 
 // Secure PIN Storage
 class PinStorage {
@@ -123,6 +125,27 @@ class _CreatePinScreenState extends State<CreatePinScreen>
     }
   }
 
+  // Save the user's decision when PIN creation is skipped.
+  Future<void> _skipPinCreation() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setBool("is_first_time", false);
+
+    if (!mounted) return;
+
+    if (widget.onSkip != null) {
+      widget.onSkip!();
+    } else {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const HomeScreen(),
+        ),
+            (route) => false,
+      );
+    }
+  }
+
   Future<void> _handlePinComplete() async {
     if (_stage == _Stage.create) {
       setState(() {
@@ -211,12 +234,18 @@ class _CreatePinScreenState extends State<CreatePinScreen>
           Positioned(
             top: -height * 0.08,
             left: -width * 0.20,
-            child: _softCircle((width * 0.55).clamp(180.0, 300.0), 0.35),
+            child: _softCircle(
+              (width * 0.55).clamp(180.0, 300.0),
+              0.35,
+            ),
           ),
           Positioned(
             bottom: -height * 0.06,
             right: -width * 0.22,
-            child: _softCircle((width * 0.60).clamp(200.0, 320.0), 0.28),
+            child: _softCircle(
+              (width * 0.60).clamp(200.0, 320.0),
+              0.28,
+            ),
           ),
 
           // Small accent dots
@@ -239,6 +268,36 @@ class _CreatePinScreenState extends State<CreatePinScreen>
           SafeArea(
             child: Column(
               children: [
+                // Skip button at the top-right
+                if (_stage == _Stage.create)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: 12,
+                      right: 20,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: TextButton(
+                        onPressed: _skipPinCreation,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.textSecondary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                        ),
+                        child: const Text(
+                          'Skip',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
                 // Main content scrolls if it doesn't fit
                 Expanded(
                   child: SingleChildScrollView(
@@ -288,9 +347,11 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                                       isConfirm
                                           ? "Confirm your PIN"
                                           : "Create a PIN",
-                                      key: ValueKey(isConfirm
-                                          ? "title_confirm"
-                                          : "title_create"),
+                                      key: ValueKey(
+                                        isConfirm
+                                            ? "title_confirm"
+                                            : "title_create",
+                                      ),
                                       style: const TextStyle(
                                         fontSize: 22,
                                         fontWeight: FontWeight.w800,
@@ -308,9 +369,11 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                                       isConfirm
                                           ? "Enter the same PIN again"
                                           : "This keeps your tasks private.",
-                                      key: ValueKey(isConfirm
-                                          ? "sub_confirm"
-                                          : "sub_create"),
+                                      key: ValueKey(
+                                        isConfirm
+                                            ? "sub_confirm"
+                                            : "sub_create",
+                                      ),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: 13,
@@ -334,9 +397,11 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                                     animation: _shakeController,
                                     builder: (context, child) {
                                       final t = _shakeController.value;
-                                      final dx = math.sin(t * math.pi * 6) *
-                                          10 *
-                                          (1 - t);
+                                      final dx =
+                                          math.sin(t * math.pi * 6) *
+                                              10 *
+                                              (1 - t);
+
                                       return Transform.translate(
                                         offset: Offset(dx, 0),
                                         child: child,
@@ -351,8 +416,9 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                                     curve: Curves.easeOut,
                                     child: _errorText != null
                                         ? Padding(
-                                      padding:
-                                      const EdgeInsets.only(top: 14),
+                                      padding: const EdgeInsets.only(
+                                        top: 14,
+                                      ),
                                       child: Container(
                                         padding:
                                         const EdgeInsets.symmetric(
@@ -360,12 +426,14 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                                           vertical: 6,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.red
+                                          color: AppColors.error
                                               .withOpacity(0.08),
                                           borderRadius:
-                                          BorderRadius.circular(20),
+                                          BorderRadius.circular(
+                                            20,
+                                          ),
                                           border: Border.all(
-                                            color: Colors.red
+                                            color: AppColors.error
                                                 .withOpacity(0.25),
                                           ),
                                         ),
@@ -376,14 +444,15 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                                             const Icon(
                                               Icons.error_outline,
                                               size: 14,
-                                              color: Colors.red,
+                                              color: AppColors.error,
                                             ),
                                             const SizedBox(width: 6),
                                             Flexible(
                                               child: Text(
                                                 _errorText!,
                                                 style: const TextStyle(
-                                                  color: Colors.red,
+                                                  color:
+                                                  AppColors.error,
                                                   fontSize: 12,
                                                   fontWeight:
                                                   FontWeight.w600,
@@ -417,7 +486,8 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                                 decoration: BoxDecoration(
                                   color: AppColors.surface
                                       .withOpacity(0.85),
-                                  borderRadius: BorderRadius.circular(28),
+                                  borderRadius:
+                                  BorderRadius.circular(28),
                                   border: Border.all(
                                     color: AppColors.borderYellow
                                         .withOpacity(0.7),
@@ -442,48 +512,6 @@ class _CreatePinScreenState extends State<CreatePinScreen>
                     ),
                   ),
                 ),
-
-                // Fixed footer
-                if (widget.onSkip != null &&
-                    _stage == _Stage.create)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: GestureDetector(
-                      onTap: widget.onSkip,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface.withOpacity(0.7),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppColors.borderYellow
-                                .withOpacity(0.6),
-                          ),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              "Skip for now",
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 16,
-                              color: AppColors.textSecondary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -583,14 +611,19 @@ class _CreatePinScreenState extends State<CreatePinScreen>
     Widget pill(String label, bool active) {
       return AnimatedContainer(
         duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 5,
+        ),
         decoration: BoxDecoration(
           color: active
               ? AppColors.primary
               : AppColors.surface.withOpacity(0.7),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: active ? AppColors.primary : AppColors.borderYellow,
+            color: active
+                ? AppColors.primary
+                : AppColors.borderYellow,
           ),
         ),
         child: Text(
@@ -702,12 +735,15 @@ class _CreatePinScreenState extends State<CreatePinScreen>
           elevation: 3,
           shadowColor: AppColors.shadow,
           shape: const CircleBorder(
-            side: BorderSide(color: AppColors.border),
+            side: BorderSide(
+              color: AppColors.border,
+            ),
           ),
           child: InkWell(
             customBorder: const CircleBorder(),
             splashColor: AppColors.surfaceYellow,
-            highlightColor: AppColors.surfaceYellow.withOpacity(0.6),
+            highlightColor:
+            AppColors.surfaceYellow.withOpacity(0.6),
             onTap: () {
               _onKeyTap(key);
             },

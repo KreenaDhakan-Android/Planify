@@ -36,17 +36,53 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   bool loading = true;
 
+  // Check whether the user has already created a PIN.
+  bool hasPin = false;
+
   @override
   void initState() {
     super.initState();
     _loadProfileData();
     _loadFingerprintPref();
+    _loadPinStatus();
   }
 
   // Public so HomeScreen can trigger a refresh.
   Future<void> reload() async {
     await _loadProfileData();
     await _loadFingerprintPref();
+    await _loadPinStatus();
+  }
+
+  Future<void> _loadPinStatus() async {
+    final pinExists = await PinStorage.hasPin();
+
+    if (!mounted) return;
+
+    setState(() {
+      hasPin = pinExists;
+    });
+  }
+
+  // Open Create PIN screen for users who skipped PIN creation.
+  Future<void> _createPin() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (pinContext) => CreatePinScreen(
+          onDone: () {
+            Navigator.pop(pinContext);
+          },
+          onSkip: () {
+            Navigator.pop(pinContext);
+          },
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    await _loadPinStatus();
   }
 
   Future<void> _loadProfileData() async {
@@ -464,8 +500,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                     _buildCard([
                       _buildTile(
                         icon: Icons.lock_outline,
-                        label: "Change PIN",
-                        onTap: _changePin,
+                        label: hasPin ? "Change PIN" : "Create PIN",
+                        onTap: hasPin ? _changePin : _createPin,
                       ),
                       _buildDivider(),
                       _buildToggleTile(
@@ -494,7 +530,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                         icon: Icons.description_outlined,
                         label: "Terms and Conditions",
                         onTap: () {
-                          Navigator.push(context, MaterialPageRoute(builder: (context) => TermsConditionsScreen()));
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  TermsConditionsScreen(),
+                            ),
+                          );
                         },
                       ),
                       _buildDivider(),
@@ -502,7 +544,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                         icon: Icons.privacy_tip_outlined,
                         label: "Privacy Policy",
                         onTap: () {
-                          Navigator.push(context, MaterialPageRoute(builder: (context) => PrivacyPolicyScreen()));
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  PrivacyPolicyScreen(),
+                            ),
+                          );
                         },
                       ),
                     ]),

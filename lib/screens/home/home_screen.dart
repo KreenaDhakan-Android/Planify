@@ -16,6 +16,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:planify/screens/statstics/statistics_screen.dart';
 import 'package:planify/screens/notification/notifications_screen.dart';
 import 'package:planify/screens/about_us/about_us_screen.dart';
+import 'package:planify/screens/notes_screen/notes_screen.dart';
 import 'package:planify/widgets/bottom_nav_bar.dart';
 
 // Planify yellow theme
@@ -636,6 +637,7 @@ Shared from Planify
         key: _calendarKey,
         showFab: false,
       ),
+      const NotesScreen(),
       const StatisticsScreen(),
       ProfileScreen(
         key: _profileKey,
@@ -663,38 +665,6 @@ Shared from Planify
           ),
         ),
       ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withOpacity(0.5),
-              blurRadius: 20,
-              spreadRadius: 2,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: FloatingActionButton(
-          backgroundColor: AppColors.buttonPrimary,
-          foregroundColor: AppColors.buttonText,
-          elevation: 4,
-          shape: const CircleBorder(),
-          onPressed: () async {
-            final added = await Navigator.push<bool>(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const AddTaskScreen(),
-              ),
-            );
-
-            if (added == true) _loadTodayTasks();
-          },
-          child: const Icon(Icons.add, size: 30),
-        ),
-      ),
-      floatingActionButtonLocation:
-      FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomNavBar(
         selectedIndex: _selectedIndex,
         onTabSelected: (index) {
@@ -714,11 +684,14 @@ Shared from Planify
               break;
 
             case 2:
+              break;
+
+            case 3:
               loadProfileImage();
               loadUserName();
               break;
 
-            case 3:
+            case 4:
               _profileKey.currentState?.reload();
               break;
           }
@@ -882,7 +855,8 @@ Shared from Planify
                         : _todayTasks.isEmpty
                         ? _buildEmptyToday()
                         : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 80),
+                      padding:
+                      const EdgeInsets.only(bottom: 80),
                       itemCount: _todayTasks.length,
                       itemBuilder: (context, index) =>
                           _buildTaskTile(
@@ -1127,7 +1101,6 @@ Shared from Planify
               ),
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.all(20),
             child: Row(
@@ -1712,7 +1685,8 @@ Shared from Planify
                           Column(
                             mainAxisAlignment:
                             MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                            crossAxisAlignment:
+                            CrossAxisAlignment.end,
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -1769,7 +1743,8 @@ Shared from Planify
                                       child: Icon(
                                         Icons.edit_outlined,
                                         size: 17,
-                                        color: AppColors.textSecondary,
+                                        color:
+                                        AppColors.textSecondary,
                                       ),
                                     ),
                                   ),
@@ -1817,78 +1792,110 @@ Shared from Planify
   }
 
   // ---------- Edit name from Drawer ----------
+
   Future<void> _editNameFromDrawer() async {
     final controller = TextEditingController(text: userName);
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: const Text(
-          'Edit Name',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-          ),
-          decoration: const InputDecoration(
-            hintText: 'Enter your name',
-            hintStyle: TextStyle(
-              color: AppColors.textLight,
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(
-                color: AppColors.primaryDark,
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(
-              'Cancel',
+            title: const Text(
+              'Edit Name',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
               ),
             ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.buttonPrimary,
-              foregroundColor: AppColors.buttonText,
-              elevation: 0,
+            content: TextField(
+              controller: controller,
+              autofocus: false,
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'Enter your name',
+                hintStyle: TextStyle(
+                  color: AppColors.textLight,
+                ),
+                focusedBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ),
+              onSubmitted: (_) {
+                FocusScope.of(dialogContext).unfocus();
+
+                Navigator.of(dialogContext).pop(
+                  controller.text.trim(),
+                );
+              },
             ),
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
+            actions: [
+              TextButton(
+                onPressed: () {
+                  FocusScope.of(dialogContext).unfocus();
+                  Navigator.of(dialogContext).pop();
+                },
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.buttonPrimary,
+                  foregroundColor: AppColors.buttonText,
+                  elevation: 0,
+                ),
+                onPressed: () {
+                  FocusScope.of(dialogContext).unfocus();
 
-    controller.dispose();
-
-    if (result != null && result.isNotEmpty) {
-      await DatabaseHelper.instance.saveUserName(result);
+                  Navigator.of(dialogContext).pop(
+                    controller.text.trim(),
+                  );
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      );
 
       if (!mounted) return;
 
-      setState(() => userName = result);
+      if (result != null && result.isNotEmpty) {
+        await DatabaseHelper.instance.saveUserName(result);
 
-      // Instantly refresh ProfileScreen if active.
-      _profileKey.currentState?.reload();
+        if (!mounted) return;
+
+        setState(() {
+          userName = result;
+        });
+
+        _profileKey.currentState?.reload();
+      }
+    } finally {
+      // Allow the dialog's closing transition to finish
+      // before disposing its TextField controller.
+      await Future<void>.delayed(
+        const Duration(milliseconds: 350),
+      );
+
+      controller.dispose();
     }
   }
+
 
   // ---------- Choose Camera or Gallery ----------
   Future<void> _showImageSourcePicker() async {
@@ -2241,7 +2248,7 @@ Shared from Planify
                     onTap: () {
                       Navigator.pop(context);
                       setState(() {
-                        _selectedIndex = 3;
+                        _selectedIndex = 4;
                       });
                       _profileKey.currentState?.reload();
                     },

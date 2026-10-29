@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:planify/models/Task.dart';
 import 'package:planify/database_helper/DatabaseHelper.dart';
 import 'package:planify/service/notification_service.dart';
@@ -51,6 +53,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   }
 
   // ── Visual helpers ───────────────────────────────────────────
+
   Color _priorityColor(String p) {
     switch (p) {
       case 'High':
@@ -121,12 +124,21 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
-    if (picked != null) setState(() => _date = picked);
+
+    if (picked != null) {
+      setState(() => _date = picked);
+    }
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time);
-    if (picked != null) setState(() => _time = picked);
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _time,
+    );
+
+    if (picked != null) {
+      setState(() => _time = picked);
+    }
   }
 
   Future<void> _pickPriority() async {
@@ -134,15 +146,27 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _buildOptionSheet(['Low', 'Medium', 'High'], _priority),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
+      ),
+      builder: (_) => _buildOptionSheet(
+        ['Low', 'Medium', 'High'],
+        _priority,
+      ),
     );
-    if (picked != null) setState(() => _priority = picked);
+
+    if (picked != null) {
+      setState(() => _priority = picked);
+    }
   }
 
-  // ── Category picking — now reads from the DB (defaults + custom) ──
+  // ── Category picking — reads from the DB ────────────────────
+
   Future<void> _pickCategory() async {
-    final categories = await DatabaseHelper.instance.getAllCategories();
+    final categories =
+    await DatabaseHelper.instance.getAllCategories();
+
     final names = categories.map((c) => c.name).toList();
 
     if (!mounted) return;
@@ -152,7 +176,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
+      ),
       builder: (_) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -174,8 +201,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: kPrimaryYellow.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(10),
+                            color:
+                            kPrimaryYellow.withOpacity(0.15),
+                            borderRadius:
+                            BorderRadius.circular(10),
                           ),
                           child: const Icon(
                             Icons.folder_outlined,
@@ -193,10 +222,13 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                           ),
                         ),
                         trailing: o == _category
-                            ? const Icon(Icons.check_circle,
-                            color: kPrimaryYellow)
+                            ? const Icon(
+                          Icons.check_circle,
+                          color: kPrimaryYellow,
+                        )
                             : null,
-                        onTap: () => Navigator.pop(context, o),
+                        onTap: () =>
+                            Navigator.pop(context, o),
                       ),
                     )
                         .toList(),
@@ -225,7 +257,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                onTap: () => Navigator.pop(context, _kAddNewCategorySentinel),
+                onTap: () => Navigator.pop(
+                  context,
+                  _kAddNewCategorySentinel,
+                ),
               ),
               const SizedBox(height: 8),
             ],
@@ -238,18 +273,20 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
     if (picked == _kAddNewCategorySentinel) {
       final newName = await _showAddCategoryDialog();
+
       if (newName != null && newName.isNotEmpty) {
+        if (!mounted) return;
         setState(() => _category = newName);
       }
       return;
     }
 
+    if (!mounted) return;
     setState(() => _category = picked);
   }
 
-  // Small inline dialog so the user never has to leave the add-task flow
-  // to create a category. Saves it to the DB immediately, so it's
-  // available everywhere (Categories screen, future tasks) right away.
+  // Small inline dialog for creating categories.
+
   Future<String?> _showAddCategoryDialog() async {
     final controller = TextEditingController();
 
@@ -259,7 +296,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         return AlertDialog(
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20)),
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text(
             'New Category',
             style: TextStyle(
@@ -273,31 +311,44 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
               hintText: 'e.g. Fitness, Finance, Travel',
-              hintStyle: const TextStyle(color: kTextGrey, fontSize: 14),
-              prefixIcon: const Icon(Icons.folder_outlined,
-                  color: kPrimaryYellow, size: 20),
+              hintStyle: const TextStyle(
+                color: kTextGrey,
+                fontSize: 14,
+              ),
+              prefixIcon: const Icon(
+                Icons.folder_outlined,
+                color: kPrimaryYellow,
+                size: 20,
+              ),
               filled: true,
               fillColor: kBg,
-              contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 14,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide:
-                const BorderSide(color: kPrimaryYellow, width: 1.5),
+                borderSide: const BorderSide(
+                  color: kPrimaryYellow,
+                  width: 1.5,
+                ),
               ),
             ),
           ),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          actionsPadding:
+          const EdgeInsets.fromLTRB(16, 0, 16, 12),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text(
                 'Cancel',
-                style: TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             ElevatedButton(
@@ -315,21 +366,30 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 if (trimmed.isEmpty) return;
 
                 final exists =
-                await DatabaseHelper.instance.categoryExists(trimmed);
+                await DatabaseHelper.instance.categoryExists(
+                  trimmed,
+                );
 
                 if (exists) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                          content: Text('That category already exists')),
+                        content: Text(
+                          'That category already exists',
+                        ),
+                      ),
                     );
                   }
                   return;
                 }
 
-                await DatabaseHelper.instance.insertCategory(trimmed);
+                await DatabaseHelper.instance.insertCategory(
+                  trimmed,
+                );
 
-                if (context.mounted) Navigator.pop(context, trimmed);
+                if (context.mounted) {
+                  Navigator.pop(context, trimmed);
+                }
               },
               child: const Text('Add'),
             ),
@@ -342,7 +402,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     return result;
   }
 
-  Widget _buildOptionSheet(List<String> options, String selected) {
+  Widget _buildOptionSheet(
+      List<String> options,
+      String selected,
+      ) {
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -368,12 +431,16 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 o,
                 style: TextStyle(
                   color: kTextDark,
-                  fontWeight:
-                  o == selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: o == selected
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                 ),
               ),
               trailing: o == selected
-                  ? const Icon(Icons.check_circle, color: kPrimaryYellow)
+                  ? const Icon(
+                Icons.check_circle,
+                color: kPrimaryYellow,
+              )
                   : null,
               onTap: () => Navigator.pop(context, o),
             ),
@@ -386,19 +453,33 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   String get _formattedDate {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
+
     return '${_date.day} ${months[_date.month - 1]} ${_date.year}';
   }
 
   String get _formattedTime => _time.format(context);
 
-  // ── Save to SQLite ───────────────────────────────────────────
+  // ── Save to SQLite + schedule notifications ────────────────
+
   Future<void> _handleAddTask() async {
     if (_titleController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a task title')),
+        const SnackBar(
+          content: Text('Please enter a task title'),
+        ),
       );
       return;
     }
@@ -416,30 +497,92 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     );
 
     try {
-      final int taskId = await DatabaseHelper.instance.insertTask(task);
+      // Save the task to SQLite first.
+      final int taskId =
+      await DatabaseHelper.instance.insertTask(task);
 
       if (_reminderOn) {
-        bool granted = await NotificationService.instance.hasPermission();
+        bool granted =
+        await NotificationService.instance.hasPermission();
 
         if (!granted) {
           granted = await _askNotificationPermission();
         }
 
         if (granted) {
-          await NotificationService.instance.scheduleTaskNotification(
-            notificationId: taskId,
-            title: task.title,
-            body: task.description.isEmpty
-                ? "It's time for your task."
-                : task.description,
-            date: task.date,
-            time: task.time,
+          try {
+            // FIX: Check exact-alarm permission even when
+            // normal notification permission was already granted.
+            final exactAlarmGranted =
+            await NotificationService.instance
+                .ensureExactAlarmPermission();
+
+            if (!exactAlarmGranted) {
+              throw StateError(
+                'Exact alarm permission not granted.',
+              );
+            }
+
+            // Schedules notifications 5 minutes before
+            // and at the actual task time.
+            await NotificationService.instance
+                .scheduleTaskNotification(
+              notificationId: taskId,
+              title: task.title,
+              body: task.description.isEmpty
+                  ? "It's time for your task."
+                  : task.description,
+              date: task.date,
+              time: task.time,
+            );
+
+            debugPrint(
+              "Task notification scheduling completed.",
+            );
+          } on PlatformException catch (e) {
+            debugPrint(
+              "Reminder scheduling error: ${e.code} ${e.message}",
+            );
+
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    e.code == 'exact_alarms_not_permitted'
+                        ? 'Task saved, but the reminder could not be set. '
+                        'Allow "Alarms & reminders" for Planify in app settings.'
+                        : 'Task saved, but the reminder could not be set.',
+                  ),
+                ),
+              );
+            }
+          } catch (e, stackTrace) {
+            debugPrint(
+              "Reminder scheduling error: $e",
+            );
+            debugPrintStack(stackTrace: stackTrace);
+
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Task saved, but the reminder could not be set. '
+                        'Check notification and Alarms & reminders permissions.',
+                  ),
+                ),
+              );
+            }
+          }
+        } else {
+          debugPrint(
+            "Notification permission not granted.",
           );
         }
       }
 
       if (!mounted) return;
-      // Pop with `true` so the calling screen knows to refresh its list.
+
+      // Pop with true so the calling screen refreshes.
       Navigator.pop(context, true);
     } catch (e, stackTrace) {
       debugPrint("ERROR: $e");
@@ -450,7 +593,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       setState(() => _saving = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(
+          content: Text(e.toString()),
+        ),
       );
     }
   }
@@ -466,7 +611,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                ),
                 children: [
                   const SizedBox(height: 8),
                   _sectionLabel('Task details'),
@@ -499,9 +646,13 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   }
 
   // ---------- Top bar ----------
+
   Widget _buildTopBar() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 12,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -568,6 +719,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   }
 
   // ---------- Text fields ----------
+
   Widget _buildTextField({
     required TextEditingController controller,
     required String hint,
@@ -582,8 +734,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         boxShadow: _softShadow,
       ),
       child: Row(
-        crossAxisAlignment:
-        maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        crossAxisAlignment: maxLines > 1
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           if (icon != null)
             Padding(
@@ -598,7 +751,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   color: kPrimaryYellow.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, size: 18, color: kPrimaryYellow),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: kPrimaryYellow,
+                ),
               ),
             ),
           Expanded(
@@ -607,7 +764,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               maxLines: maxLines,
               style: TextStyle(
                 fontSize: bold ? 15 : 14,
-                fontWeight: bold ? FontWeight.w600 : FontWeight.normal,
+                fontWeight: bold
+                    ? FontWeight.w600
+                    : FontWeight.normal,
                 color: kTextDark,
               ),
               decoration: InputDecoration(
@@ -618,8 +777,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   fontWeight: FontWeight.normal,
                 ),
                 border: InputBorder.none,
-                contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 16,
+                ),
               ),
             ),
           ),
@@ -628,7 +789,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     );
   }
 
-  // ---------- Options card (Date, Time, Priority, Category, Reminder) ----------
+  // ---------- Options card ----------
+
   Widget _buildOptionsCard() {
     return Container(
       decoration: BoxDecoration(
@@ -687,7 +849,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     color: AppColors.divider,
   );
 
-  Widget _iconChip(IconData icon, Color color) {
+  Widget _iconChip(
+      IconData icon,
+      Color color,
+      ) {
     return Container(
       width: 36,
       height: 36,
@@ -695,7 +860,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         color: color.withOpacity(0.15),
         borderRadius: BorderRadius.circular(11),
       ),
-      child: Icon(icon, size: 19, color: color),
+      child: Icon(
+        icon,
+        size: 19,
+        color: color,
+      ),
     );
   }
 
@@ -710,7 +879,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         child: Row(
           children: [
             _iconChip(icon, accent),
@@ -726,8 +898,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               ),
             ),
             Container(
-              padding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
+              ),
               decoration: BoxDecoration(
                 color: showDot
                     ? accent.withOpacity(0.12)
@@ -773,10 +947,16 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   Widget _buildReminderRow() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 10,
+      ),
       child: Row(
         children: [
-          _iconChip(Icons.notifications_none, kPrimaryYellow),
+          _iconChip(
+            Icons.notifications_none,
+            kPrimaryYellow,
+          ),
           const SizedBox(width: 14),
           const Expanded(
             child: Text(
@@ -792,7 +972,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             value: _reminderOn,
             activeColor: AppColors.surface,
             activeTrackColor: kPrimaryYellow,
-            onChanged: (val) => setState(() => _reminderOn = val),
+            onChanged: (val) {
+              setState(() => _reminderOn = val);
+            },
           ),
         ],
       ),
@@ -800,6 +982,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   }
 
   // ---------- Add Task button ----------
+
   Widget _buildAddButton() {
     return Container(
       width: double.infinity,
@@ -839,8 +1022,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             : Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
-            Icon(Icons.add_task_rounded,
-                size: 20, color: AppColors.buttonText),
+            Icon(
+              Icons.add_task_rounded,
+              size: 20,
+              color: AppColors.buttonText,
+            ),
             SizedBox(width: 8),
             Text(
               'Add Task',
@@ -856,6 +1042,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       ),
     );
   }
+
+  // ---------- Notification permission ----------
 
   Future<bool> _askNotificationPermission() async {
     final prefs = await SharedPreferences.getInstance();
@@ -875,17 +1063,21 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         return AlertDialog(
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20)),
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text("Enable Reminders"),
           content: const Text(
             "Planify uses notifications to remind you about your upcoming tasks.",
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () =>
+                  Navigator.pop(context, false),
               child: const Text(
                 "Not Now",
-                style: TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             ElevatedButton(
@@ -897,7 +1089,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () =>
+                  Navigator.pop(context, true),
               child: const Text("Allow"),
             ),
           ],
@@ -910,8 +1103,12 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       return false;
     }
 
-    await prefs.setBool("notification_permission_asked", true);
+    await prefs.setBool(
+      "notification_permission_asked",
+      true,
+    );
 
-    return await NotificationService.instance.requestPermission();
+    return await NotificationService.instance
+        .requestPermission();
   }
 }

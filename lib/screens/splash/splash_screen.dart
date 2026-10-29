@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:planify/core/constants/app_colors.dart';
 import 'package:planify/screens/intro/get_started_screen.dart';
 import 'package:planify/screens/pin/verify_pin_screen.dart';
+import 'package:planify/screens/pin/create_pin_screen.dart';
+import 'package:planify/screens/home/home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -88,9 +91,13 @@ class _SplashScreenState extends State<SplashScreen>
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      if (!mounted) return;
+      final bool isFirstTime =
+          prefs.getBool("is_first_time") ?? true;
 
-      bool isFirstTime = prefs.getBool("is_first_time") ?? true;
+      // Check whether a PIN was actually created.
+      final bool hasPin = await PinStorage.hasPin();
+
+      if (!mounted) return;
 
       if (isFirstTime) {
         Navigator.pushReplacement(
@@ -99,11 +106,20 @@ class _SplashScreenState extends State<SplashScreen>
             builder: (_) => const GetStartedScreen(),
           ),
         );
-      } else {
+      } else if (hasPin) {
+        // PIN exists, so verification is required.
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (_) => const VerifyPinScreen(),
+          ),
+        );
+      } else {
+        // No PIN exists because the user skipped creation.
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const HomeScreen(),
           ),
         );
       }

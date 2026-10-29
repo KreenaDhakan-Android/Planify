@@ -1,3 +1,4 @@
+
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:planify/models/Task.dart';
@@ -23,10 +24,9 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6, // bumped from 5
+      version: 7,
 
       onCreate: (db, version) async {
-        // Tasks table
         await db.execute('''
           CREATE TABLE tasks(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,7 +42,6 @@ class DatabaseHelper {
           )
         ''');
 
-        // User table
         await db.execute('''
           CREATE TABLE user(
             id INTEGER PRIMARY KEY,
@@ -52,16 +51,15 @@ class DatabaseHelper {
         ''');
 
         await db.execute('''
-CREATE TABLE notifications(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL,
-  body TEXT NOT NULL,
-  time TEXT NOT NULL,
-  isRead INTEGER NOT NULL DEFAULT 0
-)
-''');
+          CREATE TABLE notifications(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            time TEXT NOT NULL,
+            isRead INTEGER NOT NULL DEFAULT 0
+          )
+        ''');
 
-        // Categories table
         await db.execute('''
           CREATE TABLE categories(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,6 +67,16 @@ CREATE TABLE notifications(
             iconKey TEXT NOT NULL,
             colorValue INTEGER NOT NULL,
             isDefault INTEGER NOT NULL DEFAULT 0
+          )
+        ''');
+
+        await db.execute('''
+          CREATE TABLE notes(
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            createdAt TEXT NOT NULL,
+            updatedAt TEXT NOT NULL
           )
         ''');
 
@@ -84,23 +92,27 @@ CREATE TABLE notifications(
             )
           ''');
         }
+
         if (oldVersion < 3) {
-          await db.execute('ALTER TABLE tasks ADD COLUMN completedAt TEXT');
+          await db.execute(
+            'ALTER TABLE tasks ADD COLUMN completedAt TEXT',
+          );
         }
+
         if (oldVersion < 4) {
           await db.execute('ALTER TABLE user ADD COLUMN name TEXT');
         }
 
         if (oldVersion < 5) {
           await db.execute('''
-    CREATE TABLE notifications(
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      body TEXT NOT NULL,
-      time TEXT NOT NULL,
-      isRead INTEGER NOT NULL DEFAULT 0
-    )
-  ''');
+            CREATE TABLE notifications(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              body TEXT NOT NULL,
+              time TEXT NOT NULL,
+              isRead INTEGER NOT NULL DEFAULT 0
+            )
+          ''');
         }
 
         if (oldVersion < 6) {
@@ -116,26 +128,66 @@ CREATE TABLE notifications(
 
           await _seedDefaultCategories(db);
         }
+
+        if (oldVersion < 7) {
+          await db.execute('''
+            CREATE TABLE notes(
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              content TEXT NOT NULL,
+              createdAt TEXT NOT NULL,
+              updatedAt TEXT NOT NULL
+            )
+          ''');
+        }
       },
     );
   }
 
-  /// Seeds the 5 original built-in categories into the categories table.
-  /// Uses ConflictAlgorithm.ignore so it's safe to call more than once
-  /// (e.g. if a future migration re-runs this).
   Future<void> _seedDefaultCategories(Database db) async {
     final defaults = [
-      {'name': 'Work', 'iconKey': 'work', 'colorValue': 0xFF673AB7, 'isDefault': 1},
-      {'name': 'Study', 'iconKey': 'study', 'colorValue': 0xFF673AB7, 'isDefault': 1},
-      {'name': 'Personal', 'iconKey': 'personal', 'colorValue': 0xFF673AB7, 'isDefault': 1},
-      {'name': 'Health', 'iconKey': 'health', 'colorValue': 0xFFF44336, 'isDefault': 1},
-      {'name': 'Other', 'iconKey': 'other', 'colorValue': 0xFF2196F3, 'isDefault': 1},
+      {
+        'name': 'Work',
+        'iconKey': 'work',
+        'colorValue': 0xFF673AB7,
+        'isDefault': 1,
+      },
+      {
+        'name': 'Study',
+        'iconKey': 'study',
+        'colorValue': 0xFF673AB7,
+        'isDefault': 1,
+      },
+      {
+        'name': 'Personal',
+        'iconKey': 'personal',
+        'colorValue': 0xFF673AB7,
+        'isDefault': 1,
+      },
+      {
+        'name': 'Health',
+        'iconKey': 'health',
+        'colorValue': 0xFFF44336,
+        'isDefault': 1,
+      },
+      {
+        'name': 'Other',
+        'iconKey': 'other',
+        'colorValue': 0xFF2196F3,
+        'isDefault': 1,
+      },
     ];
 
     final batch = db.batch();
+
     for (final cat in defaults) {
-      batch.insert('categories', cat, conflictAlgorithm: ConflictAlgorithm.ignore);
+      batch.insert(
+        'categories',
+        cat,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
     }
+
     await batch.commit(noResult: true);
   }
 
@@ -178,15 +230,15 @@ CREATE TABLE notifications(
   Future<List<Task>> getTasksByCategory(String category) async {
     final db = await database;
 
-    if (category == "All Tasks") {
+    if (category == 'All Tasks') {
       return getAllTasks();
     }
 
     final rows = await db.query(
-      "tasks",
-      where: "category=?",
+      'tasks',
+      where: 'category=?',
       whereArgs: [category],
-      orderBy: "date ASC,time ASC",
+      orderBy: 'date ASC,time ASC',
     );
 
     return rows.map((e) => Task.fromMap(e)).toList();
@@ -203,11 +255,13 @@ CREATE TABLE notifications(
     );
   }
 
-  /// Marks a task complete and stamps completedAt with the current time.
   Future<int> markTaskComplete(Task task) async {
     final db = await database;
 
-    final updated = task.copyWith(isDone: true, completedAt: DateTime.now());
+    final updated = task.copyWith(
+      isDone: true,
+      completedAt: DateTime.now(),
+    );
 
     return db.update(
       'tasks',
@@ -217,19 +271,13 @@ CREATE TABLE notifications(
     );
   }
 
-  /// Toggles a task's done state to [newValue].
-  /// Stamps completedAt with now() when marking done, and clears it
-  /// back to null when un-marking, so on-time stats stay accurate
-  /// if the user un-checks and re-checks a task later.
   Future<int> toggleTaskDone(Task task, bool newValue) async {
     final db = await database;
 
-    // Build the map manually so we can force completedAt to null
-    // when un-marking a task (copyWith patterns often can't express
-    // "explicitly set to null" cleanly — see note in Task.dart).
     final map = task.toMap();
     map['isDone'] = newValue ? 1 : 0;
-    map['completedAt'] = newValue ? DateTime.now().toIso8601String() : null;
+    map['completedAt'] =
+    newValue ? DateTime.now().toIso8601String() : null;
 
     return db.update(
       'tasks',
@@ -251,19 +299,12 @@ CREATE TABLE notifications(
 
   //==================== CATEGORY CRUD ====================//
 
-  /// Returns all categories (built-in + custom), in creation order —
-  /// so the original 5 defaults always appear first, followed by
-  /// user-created ones in the order they were added.
   Future<List<Category>> getAllCategories() async {
     final db = await database;
-
     final rows = await db.query('categories', orderBy: 'id ASC');
-
     return rows.map((e) => Category.fromMap(e)).toList();
   }
 
-  /// Case-insensitive check so a user can't create "work" when "Work"
-  /// already exists.
   Future<bool> categoryExists(String name) async {
     final db = await database;
 
@@ -275,10 +316,6 @@ CREATE TABLE notifications(
     return result.isNotEmpty;
   }
 
-  /// Inserts a new custom category. Returns the new row id, or -1 if a
-  /// category with that name already exists (safety net alongside the
-  /// UNIQUE constraint — prefer checking categoryExists() before calling
-  /// this so you can show a proper message to the user).
   Future<int> insertCategory(String name) async {
     final db = await database;
 
@@ -287,19 +324,13 @@ CREATE TABLE notifications(
       {
         'name': name.trim(),
         'iconKey': 'custom',
-        'colorValue': 0xFF7B61FF, // kPrimaryPurple
+        'colorValue': 0xFF7B61FF,
         'isDefault': 0,
       },
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
   }
 
-  /// Deletes a category by name. Built-in categories (isDefault = 1)
-  /// can never be deleted — the WHERE clause protects against that even
-  /// if this is called by mistake on a default category name.
-  /// Note: this does NOT touch existing tasks already assigned to this
-  /// category — they'll keep their category text, they just won't have
-  /// a matching entry in the categories list anymore.
   Future<int> deleteCategory(String name) async {
     final db = await database;
 
@@ -316,7 +347,7 @@ CREATE TABLE notifications(
     final db = await database;
 
     final result = await db.rawQuery(
-      "SELECT COUNT(*) FROM tasks WHERE category=?",
+      'SELECT COUNT(*) FROM tasks WHERE category=?',
       [category],
     );
 
@@ -327,7 +358,7 @@ CREATE TABLE notifications(
     final db = await database;
 
     final result = await db.rawQuery(
-      "SELECT COUNT(*) FROM tasks",
+      'SELECT COUNT(*) FROM tasks',
     );
 
     return Sqflite.firstIntValue(result) ?? 0;
@@ -339,20 +370,24 @@ CREATE TABLE notifications(
     final db = await database;
 
     final result = await db.rawQuery(
-      "SELECT COUNT(*) FROM tasks WHERE isDone = 1",
+      'SELECT COUNT(*) FROM tasks WHERE isDone = 1',
     );
 
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
-  /// Percentage of completed tasks finished on or before their due date/time.
   Future<double> getOnTimePercentage() async {
     final db = await database;
 
     final result = await db.rawQuery('''
-      SELECT 
+      SELECT
         COUNT(*) as total,
-        SUM(CASE WHEN completedAt <= (date || 'T' || time || ':00') THEN 1 ELSE 0 END) as on_time
+        SUM(
+          CASE
+            WHEN completedAt <= (date || 'T' || time || ':00')
+            THEN 1 ELSE 0
+          END
+        ) as on_time
       FROM tasks
       WHERE isDone = 1 AND completedAt IS NOT NULL
     ''');
@@ -364,7 +399,6 @@ CREATE TABLE notifications(
     return (onTime / total) * 100;
   }
 
-  /// Consecutive-day streak of task completions, counting back from today.
   Future<int> getStreak() async {
     final db = await database;
 
@@ -377,7 +411,9 @@ CREATE TABLE notifications(
 
     if (result.isEmpty) return 0;
 
-    final dates = result.map((row) => DateTime.parse(row['day'] as String)).toList();
+    final dates = result
+        .map((row) => DateTime.parse(row['day'] as String))
+        .toList();
 
     int streak = 0;
     DateTime checkDate = DateTime.now();
@@ -399,10 +435,19 @@ CREATE TABLE notifications(
 
   Future<void> saveProfileImage(String path) async {
     final db = await database;
-    final existing = await db.query('user', where: 'id=?', whereArgs: [1]);
+    final existing = await db.query(
+      'user',
+      where: 'id=?',
+      whereArgs: [1],
+    );
 
     if (existing.isNotEmpty) {
-      await db.update('user', {'imagePath': path}, where: 'id=?', whereArgs: [1]);
+      await db.update(
+        'user',
+        {'imagePath': path},
+        where: 'id=?',
+        whereArgs: [1],
+      );
     } else {
       await db.insert('user', {'id': 1, 'imagePath': path});
     }
@@ -428,10 +473,19 @@ CREATE TABLE notifications(
 
   Future<void> saveUserName(String name) async {
     final db = await database;
-    final existing = await db.query('user', where: 'id=?', whereArgs: [1]);
+    final existing = await db.query(
+      'user',
+      where: 'id=?',
+      whereArgs: [1],
+    );
 
     if (existing.isNotEmpty) {
-      await db.update('user', {'name': name}, where: 'id=?', whereArgs: [1]);
+      await db.update(
+        'user',
+        {'name': name},
+        where: 'id=?',
+        whereArgs: [1],
+      );
     } else {
       await db.insert('user', {'id': 1, 'name': name});
     }
@@ -439,26 +493,73 @@ CREATE TABLE notifications(
 
   Future<String?> getUserName() async {
     final db = await database;
-    final result = await db.query('user', where: 'id=?', whereArgs: [1]);
+
+    final result = await db.query(
+      'user',
+      where: 'id=?',
+      whereArgs: [1],
+    );
+
     if (result.isNotEmpty) {
       return result.first['name'] as String?;
     }
+
     return null;
+  }
+
+  //==================== NOTES CRUD ====================//
+
+  Future<int> insertNote(Map<String, Object?> note) async {
+    final db = await database;
+
+    return db.insert(
+      'notes',
+      note,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> getAllNotes() async {
+    final db = await database;
+
+    return db.query(
+      'notes',
+      orderBy: 'updatedAt DESC',
+    );
+  }
+
+  Future<int> updateNote(Map<String, Object?> note) async {
+    final db = await database;
+
+    return db.update(
+      'notes',
+      note,
+      where: 'id = ?',
+      whereArgs: [note['id']],
+    );
+  }
+
+  Future<int> deleteNote(String id) async {
+    final db = await database;
+
+    return db.delete(
+      'notes',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   //==================== NOTIFICATIONS ====================//
 
   Future<int> insertNotification(NotificationModel notification) async {
     final db = await database;
-    return await db.insert(
+
+    return db.insert(
       'notifications',
       notification.toMap()..remove('id'),
     );
   }
 
-  /// All notifications, regardless of whether their scheduled time has
-  /// passed yet. Mostly useful for debugging — prefer
-  /// getDeliveredNotifications() for the bell/history screen.
   Future<List<NotificationModel>> getNotifications() async {
     final db = await database;
 
@@ -470,8 +571,6 @@ CREATE TABLE notifications(
     return result.map((e) => NotificationModel.fromMap(e)).toList();
   }
 
-  /// Notifications whose scheduled time has already passed — i.e. ones
-  /// the user has actually received. Use this for the bell/history screen.
   Future<List<NotificationModel>> getDeliveredNotifications() async {
     final db = await database;
 
@@ -485,22 +584,18 @@ CREATE TABLE notifications(
     return result.map((e) => NotificationModel.fromMap(e)).toList();
   }
 
-  /// Count of delivered-but-unread notifications, for a badge on the bell icon.
   Future<int> getUnreadNotificationCount() async {
     final db = await database;
 
     final result = await db.rawQuery(
-      'SELECT COUNT(*) FROM notifications WHERE isRead = 0 AND time <= ?',
+      'SELECT COUNT(*) FROM notifications '
+          'WHERE isRead = 0 AND time <= ?',
       [DateTime.now().toIso8601String()],
     );
 
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
-  /// Marks only already-delivered notifications as read. Never touches
-  /// future/undelivered rows, so a notification scheduled for later keeps
-  /// isRead = 0 (and keeps counting toward the unread badge) until it has
-  /// actually fired.
   Future<void> markDeliveredNotificationsRead() async {
     final db = await database;
 
@@ -525,11 +620,7 @@ CREATE TABLE notifications(
 
   Future<void> markAllNotificationsRead() async {
     final db = await database;
-
-    await db.update(
-      'notifications',
-      {'isRead': 1},
-    );
+    await db.update('notifications', {'isRead': 1});
   }
 
   Future<void> deleteNotification(int id) async {
@@ -544,7 +635,6 @@ CREATE TABLE notifications(
 
   Future<void> clearNotifications() async {
     final db = await database;
-
     await db.delete('notifications');
   }
 }
