@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:planify/core/constants/app_colors.dart';
 import 'package:planify/screens/intro/welcome_screen.dart';
@@ -13,8 +14,12 @@ class _GetStartedScreenState extends State<GetStartedScreen>
     with TickerProviderStateMixin {
   late final AnimationController _entryController;
   late final AnimationController _floatController;
+  late final AnimationController _checkController;
+
   late final Animation<double> _floatAnimation;
   late final Animation<double> _illustrationScale;
+  late final Animation<double> _glowAnimation;
+  late final Animation<double> _checkAnimation;
 
   @override
   void initState() {
@@ -30,26 +35,69 @@ class _GetStartedScreenState extends State<GetStartedScreen>
       duration: const Duration(seconds: 3),
     )..repeat(reverse: true);
 
-    _floatAnimation = Tween<double>(begin: -8, end: 8).animate(
-      CurvedAnimation(parent: _floatController, curve: Curves.easeInOut),
+    _checkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
     );
 
-    _illustrationScale = Tween<double>(begin: 0.8, end: 1.0).animate(
+    _floatAnimation = Tween<double>(
+      begin: -8,
+      end: 8,
+    ).animate(
       CurvedAnimation(
-        parent: _entryController,
-        curve: const Interval(0.1, 0.6, curve: Curves.easeOutBack),
+        parent: _floatController,
+        curve: Curves.easeInOut,
       ),
     );
+
+    _illustrationScale = Tween<double>(
+      begin: 0.8,
+      end: 1.0,
+    ).animate(
+      CurvedAnimation(
+        parent: _entryController,
+        curve: const Interval(
+          0.1,
+          0.6,
+          curve: Curves.easeOutBack,
+        ),
+      ),
+    );
+
+    _glowAnimation = Tween<double>(
+      begin: 0.12,
+      end: 0.30,
+    ).animate(
+      CurvedAnimation(
+        parent: _floatController,
+        curve: Curves.easeInOut,
+      ),
+    );
+
+    _checkAnimation = CurvedAnimation(
+      parent: _checkController,
+      curve: Curves.elasticOut,
+    );
+
+    _entryController.addStatusListener((status) {
+      if (status == AnimationStatus.completed &&
+          mounted &&
+          !_checkController.isAnimating &&
+          _checkController.value == 0) {
+        _checkController.forward();
+      }
+    });
   }
 
   @override
   void dispose() {
     _entryController.dispose();
     _floatController.dispose();
+    _checkController.dispose();
     super.dispose();
   }
 
-  // Fade + slide-up reveal within a part of the entry animation
+  // Fade + slide-up reveal within a part of the entry animation.
   Widget _reveal({
     required double begin,
     required double end,
@@ -58,7 +106,11 @@ class _GetStartedScreenState extends State<GetStartedScreen>
   }) {
     final curved = _entryController.drive(
       CurveTween(
-        curve: Interval(begin, end, curve: Curves.easeOutCubic),
+        curve: Interval(
+          begin,
+          end,
+          curve: Curves.easeOutCubic,
+        ),
       ),
     );
 
@@ -66,7 +118,10 @@ class _GetStartedScreenState extends State<GetStartedScreen>
       opacity: curved,
       child: SlideTransition(
         position: curved.drive(
-          Tween<Offset>(begin: offset, end: Offset.zero),
+          Tween<Offset>(
+            begin: offset,
+            end: Offset.zero,
+          ),
         ),
         child: child,
       ),
@@ -78,9 +133,12 @@ class _GetStartedScreenState extends State<GetStartedScreen>
     final size = MediaQuery.of(context).size;
     final width = size.width;
     final height = size.height;
+
     final horizontalPadding =
     (width * 0.06).clamp(16.0, 24.0).toDouble();
-    final illustrationHeight = (height * 0.32).clamp(200.0, 300.0).toDouble();
+
+    final illustrationHeight =
+    (height * 0.32).clamp(200.0, 300.0).toDouble();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -105,28 +163,28 @@ class _GetStartedScreenState extends State<GetStartedScreen>
           Positioned(
             top: -height * 0.10,
             left: -width * 0.18,
-            child: bubble(
+            child: _bubble(
               (width * 0.55).clamp(180.0, 300.0),
-              .08,
+              0.08,
             ),
           ),
           Positioned(
             bottom: height * 0.28,
             right: -width * 0.22,
-            child: bubble(
+            child: _bubble(
               (width * 0.65).clamp(200.0, 320.0),
-              .06,
+              0.06,
             ),
           ),
           Positioned(
             top: height * 0.30,
             right: width * 0.10,
-            child: bubble(40, .12),
+            child: _bubble(40, 0.12),
           ),
           Positioned(
             bottom: height * 0.14,
             left: width * 0.05,
-            child: bubble(24, .15),
+            child: _bubble(24, 0.15),
           ),
 
           // Main Content
@@ -176,7 +234,7 @@ class _GetStartedScreenState extends State<GetStartedScreen>
 
                         const SizedBox(height: 20),
 
-                        // Main Illustration (glow + float)
+                        // Animated Task Illustration
                         FadeTransition(
                           opacity: _entryController.drive(
                             CurveTween(
@@ -190,57 +248,250 @@ class _GetStartedScreenState extends State<GetStartedScreen>
                           child: ScaleTransition(
                             scale: _illustrationScale,
                             child: AnimatedBuilder(
-                              animation: _floatAnimation,
+                              animation: Listenable.merge([
+                                _floatAnimation,
+                                _glowAnimation,
+                              ]),
                               builder: (context, child) {
                                 return Transform.translate(
-                                  offset: Offset(0, _floatAnimation.value),
+                                  offset: Offset(
+                                    0,
+                                    _floatAnimation.value,
+                                  ),
                                   child: child,
                                 );
                               },
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  // Soft glow behind illustration
-                                  Container(
-                                    width: illustrationHeight * 0.85,
-                                    height: illustrationHeight * 0.85,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color:
-                                      AppColors.surface.withOpacity(0.18),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppColors.surface
-                                              .withOpacity(0.25),
-                                          blurRadius: 60,
-                                          spreadRadius: 10,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Image.asset(
-                                    "assets/images/get_started_screen_logo.png",
-                                    height: illustrationHeight,
-                                    width: double.infinity,
-                                    fit: BoxFit.contain,
-                                    errorBuilder:
-                                        (context, error, stackTrace) =>
-                                        Container(
-                                          height: 180,
-                                          width: 180,
+                              child: SizedBox(
+                                height: illustrationHeight,
+                                width: double.infinity,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    // Pulsing background glow
+                                    AnimatedBuilder(
+                                      animation: _glowAnimation,
+                                      builder: (context, child) {
+                                        return Container(
+                                          width: illustrationHeight * 0.85,
+                                          height: illustrationHeight * 0.85,
                                           decoration: BoxDecoration(
-                                            color: AppColors.surface
-                                                .withOpacity(0.25),
                                             shape: BoxShape.circle,
+                                            color: AppColors.surface
+                                                .withOpacity(
+                                              _glowAnimation.value,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: AppColors.surface
+                                                    .withOpacity(
+                                                  _glowAnimation.value,
+                                                ),
+                                                blurRadius: 45,
+                                                spreadRadius: 8,
+                                              ),
+                                            ],
                                           ),
-                                          child: const Icon(
-                                            Icons.rocket_launch_rounded,
-                                            size: 80,
-                                            color: AppColors.textPrimary,
-                                          ),
+                                        );
+                                      },
+                                    ),
+
+                                    // Main checklist card
+                                    Container(
+                                      width: illustrationHeight * 0.67,
+                                      padding: const EdgeInsets.all(18),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surface,
+                                        borderRadius:
+                                        BorderRadius.circular(24),
+                                        border: Border.all(
+                                          color: AppColors.borderYellow
+                                              .withOpacity(0.8),
+                                          width: 1.5,
                                         ),
-                                  ),
-                                ],
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.shadow
+                                                .withOpacity(0.18),
+                                            blurRadius: 25,
+                                            offset: const Offset(0, 12),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          // Card header
+                                          Row(
+                                            children: [
+                                              Container(
+                                                padding:
+                                                const EdgeInsets.all(9),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.primary
+                                                      .withOpacity(0.18),
+                                                  borderRadius:
+                                                  BorderRadius.circular(
+                                                    12,
+                                                  ),
+                                                ),
+                                                child: const Icon(
+                                                  Icons
+                                                      .calendar_month_rounded,
+                                                  color:
+                                                  AppColors.textPrimary,
+                                                  size: 25,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              const Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      'My Tasks',
+                                                      style: TextStyle(
+                                                        color: AppColors
+                                                            .textPrimary,
+                                                        fontSize: 15,
+                                                        fontWeight:
+                                                        FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                    SizedBox(height: 3),
+                                                    Text(
+                                                      'Stay organized',
+                                                      style: TextStyle(
+                                                        color: AppColors
+                                                            .textSecondary,
+                                                        fontSize: 10,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+
+                                          const SizedBox(height: 18),
+
+                                          // Animated checklist rows
+                                          _TaskRow(
+                                            title: 'Plan your day',
+                                            color: AppColors.primaryDark,
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _TaskRow(
+                                            title: 'Stay focused',
+                                            color: AppColors.primaryDark,
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _TaskRow(
+                                            title: 'Reach your goals',
+                                            color: AppColors.primaryDark,
+                                          ),
+
+                                          const SizedBox(height: 16),
+
+                                          // Animated completion indicator
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: ScaleTransition(
+                                              scale: _checkAnimation,
+                                              child: Container(
+                                                padding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 7,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.primary
+                                                      .withOpacity(0.25),
+                                                  borderRadius:
+                                                  BorderRadius.circular(
+                                                    20,
+                                                  ),
+                                                ),
+                                                child: const Row(
+                                                  mainAxisSize:
+                                                  MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.check_circle,
+                                                      color: AppColors
+                                                          .textPrimary,
+                                                      size: 15,
+                                                    ),
+                                                    SizedBox(width: 5),
+                                                    Text(
+                                                      'All set!',
+                                                      style: TextStyle(
+                                                        color: AppColors
+                                                            .textPrimary,
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                        FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+
+                                    // Floating calendar icon
+                                    Positioned(
+                                      top: illustrationHeight * 0.05,
+                                      left: illustrationHeight * 0.02,
+                                      child: _floatingIcon(
+                                        icon: Icons.calendar_month_rounded,
+                                        size: 48,
+                                        backgroundColor: AppColors.surface,
+                                        rotation: -0.12,
+                                      ),
+                                    ),
+
+                                    // Floating target icon
+                                    Positioned(
+                                      top: illustrationHeight * 0.10,
+                                      right: illustrationHeight * 0.01,
+                                      child: _floatingIcon(
+                                        icon: Icons.track_changes_rounded,
+                                        size: 46,
+                                        backgroundColor: AppColors.surface,
+                                        rotation: 0.12,
+                                      ),
+                                    ),
+
+                                    // Floating timer icon
+                                    Positioned(
+                                      bottom: illustrationHeight * 0.05,
+                                      right: illustrationHeight * 0.03,
+                                      child: _floatingIcon(
+                                        icon: Icons.timer_rounded,
+                                        size: 42,
+                                        backgroundColor: AppColors.surface,
+                                        rotation: -0.10,
+                                      ),
+                                    ),
+
+                                    // Floating sparkle
+                                    Positioned(
+                                      bottom: illustrationHeight * 0.08,
+                                      left: illustrationHeight * 0.02,
+                                      child: Icon(
+                                        Icons.auto_awesome_rounded,
+                                        size: 30,
+                                        color: AppColors.textPrimary
+                                            .withOpacity(0.8),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -406,7 +657,43 @@ class _GetStartedScreenState extends State<GetStartedScreen>
     );
   }
 
-  static Widget bubble(double size, double opacity) {
+  // Floating illustration icons
+  Widget _floatingIcon({
+    required IconData icon,
+    required double size,
+    required Color backgroundColor,
+    double rotation = 0,
+  }) {
+    return Transform.rotate(
+      angle: rotation,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(
+            color: AppColors.borderYellow,
+            width: 1.3,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.shadow.withOpacity(0.15),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Icon(
+          icon,
+          color: AppColors.textPrimary,
+          size: size * 0.52,
+        ),
+      ),
+    );
+  }
+
+  static Widget _bubble(double size, double opacity) {
     return Container(
       width: size,
       height: size,
@@ -421,6 +708,62 @@ class _GetStartedScreenState extends State<GetStartedScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+// Individual task row
+class _TaskRow extends StatelessWidget {
+  final String title;
+  final Color color;
+
+  const _TaskRow({
+    required this.title,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.18),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: color,
+              width: 1.2,
+            ),
+          ),
+          child: Icon(
+            Icons.check_rounded,
+            color: color,
+            size: 13,
+          ),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Container(
+            height: 7,
+            decoration: BoxDecoration(
+              color: AppColors.textSecondary.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: title.length / 22,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.48),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
