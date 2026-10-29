@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:planify/core/constants/app_colors.dart';
 import 'package:planify/models/statistics_helper.dart';
@@ -84,6 +83,74 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     }
   }
 
+  // ── Shared visual helpers ────────────────────────────────────
+  BoxDecoration _cardDecoration({double radius = 24}) {
+    return BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.shadow.withOpacity(0.35),
+          blurRadius: 18,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    );
+  }
+
+  Widget _cardTitle(IconData icon, String title) {
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.18),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(icon, size: 18, color: AppColors.primaryDark),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _timeframePill() {
+    return Container(
+      padding: const EdgeInsets.only(left: 12, right: 6, top: 5, bottom: 5),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _tabs[_selectedTab],
+            style: const TextStyle(
+              color: AppColors.primaryDark,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
+          const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: AppColors.primaryDark,
+            size: 18,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -97,6 +164,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           color: AppColors.primaryDark,
           onRefresh: loadStatistics,
           child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             slivers: [
               SliverToBoxAdapter(
                 child: Center(
@@ -114,9 +184,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildHeader(),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 22),
                           _buildTabSelector(screenWidth),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 22),
                           if (isLoading)
                             const SizedBox(
                               height: 300,
@@ -128,15 +198,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                             )
                           else ...[
                             _buildProgressCard(),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 26),
                             _buildSummaryHeader(),
                             const SizedBox(height: 14),
                             _buildSummaryGrid(screenWidth),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 26),
                             _buildTasksCompletedCard(),
                             const SizedBox(height: 20),
                             _buildCategoryCard(screenWidth),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 28),
                           ],
                         ],
                       ),
@@ -181,17 +251,24 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           ),
         ),
         Container(
-          width: 48,
-          height: 48,
+          width: 50,
+          height: 50,
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.borderYellow),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.borderYellow, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withOpacity(0.25),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
           child: const Icon(
-            Icons.calendar_today_rounded,
+            Icons.insights_rounded,
             color: AppColors.primaryDark,
-            size: 20,
+            size: 24,
           ),
         ),
       ],
@@ -205,12 +282,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
             color: AppColors.shadow.withOpacity(0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -229,12 +306,22 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 }
               },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: EdgeInsets.symmetric(vertical: isSmall ? 8 : 10),
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOut,
+                padding: EdgeInsets.symmetric(vertical: isSmall ? 9 : 11),
                 decoration: BoxDecoration(
                   color:
                   selected ? AppColors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: selected
+                      ? [
+                    BoxShadow(
+                      color: AppColors.primary.withOpacity(0.45),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                      : [],
                 ),
                 alignment: Alignment.center,
                 child: FittedBox(
@@ -273,11 +360,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       statusText = '$completed of $total tasks completed';
     }
 
+    final double barValue = (progress / 100).clamp(0.0, 1.0).toDouble();
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -289,80 +378,117 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryDark.withOpacity(0.25),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+            color: AppColors.primaryDark.withOpacity(0.35),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -10,
-            top: -10,
-            child: Container(
-              width: 130,
-              height: 130,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.20),
-              ),
-              child: const Center(
-                child: Text('🏆', style: TextStyle(fontSize: 56)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Stack(
+          children: [
+            // Decorative background circles
+            Positioned(
+              right: -40,
+              bottom: -50,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.12),
+                ),
               ),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Your Progress',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+            Positioned(
+              right: -10,
+              top: -10,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.22),
+                ),
+                child: const Center(
+                  child: Text('🏆', style: TextStyle(fontSize: 56)),
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                '${statistics!.progress.toStringAsFixed(0)}%',
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 48,
-                  fontWeight: FontWeight.w800,
-                  height: 1,
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Your Progress',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Tasks Completed',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                const SizedBox(height: 10),
+                Text(
+                  '${statistics!.progress.toStringAsFixed(0)}%',
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 52,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                    letterSpacing: -1,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _UpBadge(),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      statusText,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Tasks Completed',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: LinearProgressIndicator(
+                    value: barValue,
+                    minHeight: 8,
+                    backgroundColor: Colors.white.withOpacity(0.35),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      Colors.white,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-        ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _UpBadge(),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          statusText,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -374,27 +500,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         const Text(
           'Summary',
           style: TextStyle(
-            fontSize: 20,
+            fontSize: 21,
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
           ),
         ),
-        Row(
-          children: [
-            Text(
-              _tabs[_selectedTab],
-              style: const TextStyle(
-                color: AppColors.primaryDark,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
-            ),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: AppColors.primaryDark,
-            ),
-          ],
-        ),
+        _timeframePill(),
       ],
     );
   }
@@ -482,51 +593,18 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow.withOpacity(0.25),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration(radius: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Tasks Completed',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              Row(
-                children: [
-                  Text(
-                    _tabs[_selectedTab],
-                    style: const TextStyle(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.primaryDark,
-                    size: 20,
-                  ),
-                ],
-              ),
+              _cardTitle(Icons.bar_chart_rounded, 'Tasks Completed'),
+              _timeframePill(),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
           SizedBox(
             height: 200,
             child: Row(
@@ -596,7 +674,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                                           child: Container(
                                             decoration: BoxDecoration(
                                               borderRadius:
-                                              BorderRadius.circular(8),
+                                              const BorderRadius.vertical(
+                                                top: Radius.circular(10),
+                                                bottom: Radius.circular(4),
+                                              ),
                                               gradient: const LinearGradient(
                                                 begin: Alignment.topCenter,
                                                 end: Alignment.bottomCenter,
@@ -605,6 +686,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                                                   AppColors.gradientEnd,
                                                 ],
                                               ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: AppColors.primary
+                                                      .withOpacity(0.3),
+                                                  blurRadius: 6,
+                                                  offset:
+                                                  const Offset(0, 3),
+                                                ),
+                                              ],
                                             ),
                                           ),
                                         ),
@@ -648,29 +738,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow.withOpacity(0.25),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: _cardDecoration(radius: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Tasks by Category',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 20),
+          _cardTitle(Icons.donut_large_rounded, 'Tasks by Category'),
+          const SizedBox(height: 22),
           if (total == 0)
             Center(
               child: Padding(
@@ -755,38 +828,46 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     children: _categories
                         .map(
                           (c) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: c.color,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                c.label,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: c.color.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: c.color,
+                                  shape: BoxShape.circle,
                                 ),
                               ),
-                            ),
-                            Text(
-                              '${c.count} (${c.percent}%)',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  c.label,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                              Text(
+                                '${c.count} (${c.percent}%)',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     )
@@ -847,12 +928,12 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
           BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 8,
-            offset: Offset(0, 3),
+            color: AppColors.shadow.withOpacity(0.5),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -861,21 +942,28 @@ class _SummaryCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: iconBg,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(13),
+              boxShadow: [
+                BoxShadow(
+                  color: iconBg.withOpacity(0.4),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            child: Icon(icon, color: iconColor, size: 18),
+            child: Icon(icon, color: iconColor, size: 19),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               value,
               style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -884,17 +972,26 @@ class _SummaryCard extends StatelessWidget {
             label,
             style: const TextStyle(
               fontSize: 13,
+              fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              delta,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: deltaColor,
+            child: Container(
+              padding:
+              const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: deltaColor.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                delta,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: deltaColor,
+                ),
               ),
             ),
           ),

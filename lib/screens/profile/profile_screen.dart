@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:local_auth/local_auth.dart';
 import 'package:planify/core/constants/app_colors.dart';
 import 'package:planify/database_helper/DatabaseHelper.dart';
 import 'package:planify/screens/pin/create_pin_screen.dart';
+import 'package:planify/screens/terms_conditions_screen/terms_conditions_screen.dart';
+import 'package:planify/screens/privacy_policy_screen/privacy_policy_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onProfileUpdated;
@@ -485,6 +488,25 @@ class ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ]),
                     const SizedBox(height: 18),
+                    _buildSectionLabel("Terms and Privacy"),
+                    _buildCard([
+                      _buildTile(
+                        icon: Icons.description_outlined,
+                        label: "Terms and Conditions",
+                        onTap: () {
+                          Navigator.push(context, MaterialPageRoute(builder: (context) => TermsConditionsScreen()));
+                        },
+                      ),
+                      _buildDivider(),
+                      _buildTile(
+                        icon: Icons.privacy_tip_outlined,
+                        label: "Privacy Policy",
+                        onTap: () {
+                          Navigator.push(context, MaterialPageRoute(builder: (context) => PrivacyPolicyScreen()));
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: 18),
                     _buildSectionLabel("Support"),
                     _buildCard([
                       _buildTile(
@@ -553,17 +575,17 @@ class ProfileScreenState extends State<ProfileScreen> {
                         width: 84,
                         height: 84,
                         fit: BoxFit.cover,
-                        errorBuilder:
-                            (context, error, stackTrace) => Center(
-                          child: Text(
-                            _initials(userName),
-                            style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary,
+                        errorBuilder: (context, error, stackTrace) =>
+                            Center(
+                              child: Text(
+                                _initials(userName),
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
                       ),
                     )
                         : Center(

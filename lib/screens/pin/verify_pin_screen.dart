@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:planify/core/constants/app_colors.dart';
 import 'package:planify/screens/home/home_screen.dart';
 import 'package:planify/screens/pin/create_pin_screen.dart';
@@ -44,41 +46,34 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
 
   Future<void> _loadFingerprintVisibility() async {
     try {
-      final prefs = await SharedPreferences.getInstance().timeout(
-        const Duration(seconds: 5),
-      );
-
-      // Default to true if not set yet
+      final prefs = await SharedPreferences.getInstance();
       final enabled = prefs.getBool("fingerprint_enabled") ?? true;
 
       if (!enabled) {
         if (!mounted) return;
-        setState(() {
-          _showFingerprintButton = false;
-        });
+        setState(() => _showFingerprintButton = false);
         return;
       }
 
-      final canCheck = await auth.canCheckBiometrics.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => false,
-      );
+      final supported = await auth.isDeviceSupported();
+      final canCheck = await auth.canCheckBiometrics;
+      final availableBiometrics = await auth.getAvailableBiometrics();
 
-      final supported = await auth.isDeviceSupported().timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => false,
-      );
+      // Show the button only when fingerprint is actually enrolled.
+      final hasFingerprint =
+      availableBiometrics.contains(BiometricType.fingerprint);
 
       if (!mounted) return;
+
       setState(() {
-        _showFingerprintButton = canCheck && supported;
+        _showFingerprintButton =
+            supported && canCheck && hasFingerprint;
       });
     } catch (e) {
-      debugPrint("Fingerprint visibility check error: $e");
+      debugPrint("Fingerprint visibility error: $e");
+
       if (!mounted) return;
-      setState(() {
-        _showFingerprintButton = false;
-      });
+      setState(() => _showFingerprintButton = false);
     }
   }
 
@@ -92,10 +87,9 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
   }
 
   Future<void> verifyPin() async {
-    // Prevent double-taps / overlapping calls
-    if (isLoading) return;
+    if (isLoading || isAuthenticating) return;
 
-    String enteredPin = pinController.text.trim();
+    final enteredPin = pinController.text.trim();
 
     if (enteredPin.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -111,22 +105,19 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
       return;
     }
 
-    setState(() {
-      isLoading = true;
-    });
+    setState(() => isLoading = true);
 
     try {
-      String savedPin = await PinStorage.getPin().timeout(
-        const Duration(seconds: 5),
-      ) ??
-          "";
+      final savedPin = await PinStorage.getPin() ?? "";
 
-      if (enteredPin == savedPin) {
+      if (enteredPin == savedPin && savedPin.isNotEmpty) {
         if (!mounted) return;
 
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          MaterialPageRoute(
+            builder: (_) => const HomeScreen(),
+          ),
         );
         return;
       }
@@ -140,7 +131,9 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
       pinController.clear();
     } catch (e) {
       debugPrint("verifyPin error: $e");
+
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Something went wrong. Please try again."),
@@ -148,74 +141,158 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
       );
     } finally {
       if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
+        setState(() => isLoading = false);
       }
     }
   }
 
   Future<void> authenticateWithBiometrics() async {
-    // Prevent double-taps / overlapping calls
-    if (isAuthenticating) return;
+    if (isAuthenticating || isLoading) return;
 
-    setState(() {
-      isAuthenticating = true;
-    });
+    setState(() => isAuthenticating = true);
 
     try {
-      bool canCheck = await auth.canCheckBiometrics.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => false,
-      );
+      final prefs = await SharedPreferences.getInstance();
+      final enabled = prefs.getBool("fingerprint_enabled") ?? true;
 
-      bool supported = await auth.isDeviceSupported().timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => false,
-      );
-
-      if (!canCheck || !supported) {
+      if (!enabled) {
         if (!mounted) return;
+
+        setState(() => _showFingerprintButton = false);
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Biometric authentication not available"),
+            content: Text("Fingerprint unlock is disabled in settings"),
           ),
         );
         return;
       }
 
-      bool authenticated = await auth.authenticate(
-        localizedReason: "Authenticate to unlock Planify",
+      final supported = await auth.isDeviceSupported();
+
+      if (!supported) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Your device does not support biometric authentication.",
+            ),
+          ),
+        );
+        return;
+      }
+
+      final canCheck = await auth.canCheckBiometrics;
+      final availableBiometrics = await auth.getAvailableBiometrics();
+
+      final hasFingerprint =
+      availableBiometrics.contains(BiometricType.fingerprint);
+
+      debugPrint("Biometrics available: $availableBiometrics");
+      debugPrint("Can check biometrics: $canCheck");
+      debugPrint("Fingerprint enrolled: $hasFingerprint");
+
+      if (!canCheck || !hasFingerprint) {
+        if (!mounted) return;
+
+        setState(() => _showFingerprintButton = false);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "No enrolled fingerprint was detected. Add a fingerprint "
+                  "in your phone settings and try again.",
+            ),
+          ),
+        );
+        return;
+      }
+
+      final authenticated = await auth.authenticate(
+        localizedReason: "Use your fingerprint to unlock Planify",
         options: const AuthenticationOptions(
           biometricOnly: true,
           stickyAuth: true,
+          useErrorDialogs: true,
         ),
       );
 
-      if (authenticated) {
-        if (!mounted) return;
+      if (!mounted) return;
 
+      if (authenticated) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          MaterialPageRoute(
+            builder: (_) => const HomeScreen(),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Fingerprint not recognized. Please try again."),
+          ),
         );
       }
-    } catch (e) {
-      debugPrint("Biometric error: $e");
+    } on PlatformException catch (e) {
+      debugPrint("Biometric platform error code: ${e.code}");
+      debugPrint("Biometric platform error message: ${e.message}");
+      debugPrint("Biometric platform error details: ${e.details}");
+
       if (!mounted) return;
+
+      final errorCode = e.code.toLowerCase();
+      String message;
+
+      if (errorCode.contains("notenrolled") ||
+          errorCode.contains("not_enrolled")) {
+        message = "Please enroll a fingerprint in your phone settings.";
+      } else if (errorCode.contains("lockout") ||
+          errorCode.contains("lockedout")) {
+        message =
+        "Fingerprint is temporarily locked. Try again later or use your PIN.";
+      } else if (errorCode.contains("passcodenotset") ||
+          errorCode.contains("notenoughsecurity")) {
+        message =
+        "Set up a screen lock on your phone before using fingerprint unlock.";
+      } else if (errorCode.contains("nohardware") ||
+          errorCode.contains("notavailable")) {
+        message = "Fingerprint authentication is unavailable on this device.";
+      } else if (errorCode.contains("auth_in_progress") ||
+          errorCode.contains("already_running")) {
+        message = "Authentication is already in progress. Please wait.";
+      } else if (errorCode.contains("usercanceled") ||
+          errorCode.contains("systemcanceled") ||
+          errorCode.contains("canceled")) {
+        message = "Authentication cancelled.";
+      } else {
+        message =
+        "Fingerprint authentication failed. Check your device settings "
+            "or use your PIN.";
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Biometric authentication failed")),
+        SnackBar(content: Text(message)),
+      );
+    } catch (e) {
+      debugPrint("Unexpected biometric error: $e");
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Fingerprint authentication failed. Please use your PIN.",
+          ),
+        ),
       );
     } finally {
       if (mounted) {
-        setState(() {
-          isAuthenticating = false;
-        });
+        setState(() => isAuthenticating = false);
       }
     }
   }
 
-  // Fade + slide reveal within a part of the entry animation
   Widget _reveal({
     required double begin,
     required double end,
@@ -261,7 +338,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
     );
   }
 
-  // Logo with glow + pulse ring
   Widget _buildLogo() {
     return AnimatedBuilder(
       animation: _pulseController,
@@ -274,23 +350,22 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Pulse ring
               Container(
                 width: 100 + 40 * p,
                 height: 100 + 40 * p,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.surfaceYellow
-                      .withOpacity(0.55 * (1 - p)),
+                  color: AppColors.surfaceYellow.withOpacity(
+                    0.55 * (1 - p),
+                  ),
                   border: Border.all(
-                    color: AppColors.borderYellow
-                        .withOpacity(0.6 * (1 - p)),
+                    color: AppColors.borderYellow.withOpacity(
+                      0.6 * (1 - p),
+                    ),
                     width: 1.5,
                   ),
                 ),
               ),
-
-              // Soft glow
               Container(
                 width: 112,
                 height: 112,
@@ -306,7 +381,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                   ],
                 ),
               ),
-
               Image.asset(
                 "assets/images/app_logo.png",
                 height: 90,
@@ -347,7 +421,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          // Soft background gradient
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -360,8 +433,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
               ),
             ),
           ),
-
-          // Soft decorative circles
           Positioned(
             top: -screenHeight * 0.08,
             left: -screenWidth * 0.20,
@@ -378,8 +449,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
               0.28,
             ),
           ),
-
-          // Small accent dots
           Positioned(
             top: screenHeight * 0.14,
             right: screenWidth * 0.08,
@@ -395,7 +464,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
             right: screenWidth * 0.07,
             child: _accentDot(14, 0.30),
           ),
-
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -452,8 +520,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                         ),
                       ),
                       const SizedBox(height: 26),
-
-                      // Card: PIN field + buttons
                       _reveal(
                         begin: 0.4,
                         end: 0.9,
@@ -472,8 +538,7 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                             ),
                             borderRadius: BorderRadius.circular(28),
                             border: Border.all(
-                              color:
-                              AppColors.borderYellow.withOpacity(0.9),
+                              color: AppColors.borderYellow.withOpacity(0.9),
                               width: 1.5,
                             ),
                             boxShadow: [
@@ -483,8 +548,7 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                 offset: const Offset(0, 16),
                               ),
                               BoxShadow(
-                                color: AppColors.surfaceYellow
-                                    .withOpacity(0.6),
+                                color: AppColors.surfaceYellow.withOpacity(0.6),
                                 blurRadius: 20,
                                 spreadRadius: 1,
                               ),
@@ -500,8 +564,7 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                   height: 130,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: AppColors.primary
-                                        .withOpacity(0.10),
+                                    color: AppColors.primary.withOpacity(0.10),
                                   ),
                                 ),
                               ),
@@ -513,8 +576,7 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                   height: 90,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: AppColors.surfaceYellow
-                                        .withOpacity(0.7),
+                                    color: AppColors.surfaceYellow.withOpacity(0.7),
                                   ),
                                 ),
                               ),
@@ -524,12 +586,10 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                   children: [
                                     Container(
                                       decoration: BoxDecoration(
-                                        borderRadius:
-                                        BorderRadius.circular(16),
+                                        borderRadius: BorderRadius.circular(16),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: AppColors.shadow
-                                                .withOpacity(0.10),
+                                            color: AppColors.shadow.withOpacity(0.10),
                                             blurRadius: 12,
                                             offset: const Offset(0, 4),
                                           ),
@@ -539,13 +599,11 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                         controller: pinController,
                                         focusNode: pinFocusNode,
                                         autofocus: false,
-                                        keyboardType:
-                                        TextInputType.number,
+                                        keyboardType: TextInputType.number,
                                         obscureText: true,
                                         maxLength: 4,
                                         textAlign: TextAlign.center,
-                                        cursorColor:
-                                        AppColors.primaryDark,
+                                        cursorColor: AppColors.primaryDark,
                                         style: const TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.w600,
@@ -562,69 +620,54 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                             fontSize: 15,
                                           ),
                                           prefixIcon: Padding(
-                                            padding:
-                                            const EdgeInsets.all(8),
+                                            padding: const EdgeInsets.all(8),
                                             child: Container(
                                               width: 28,
                                               height: 28,
-                                              decoration:
-                                              const BoxDecoration(
-                                                color: AppColors
-                                                    .surfaceYellow,
+                                              decoration: const BoxDecoration(
+                                                color: AppColors.surfaceYellow,
                                                 shape: BoxShape.circle,
                                               ),
                                               child: const Icon(
                                                 Icons.lock_outline,
                                                 size: 16,
-                                                color: AppColors
-                                                    .primaryDark,
+                                                color: AppColors.primaryDark,
                                               ),
                                             ),
                                           ),
-                                          // Keeps the PIN text centered
-                                          suffixIcon:
-                                          const SizedBox(width: 44),
+                                          suffixIcon: const SizedBox(width: 44),
                                           filled: true,
                                           fillColor: AppColors.surface,
                                           contentPadding:
                                           const EdgeInsets.symmetric(
                                             vertical: 10,
                                           ),
-                                          enabledBorder:
-                                          OutlineInputBorder(
-                                            borderRadius:
-                                            BorderRadius.circular(16),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(16),
                                             borderSide: const BorderSide(
-                                              color:
-                                              AppColors.borderYellow,
+                                              color: AppColors.borderYellow,
                                             ),
                                           ),
-                                          focusedBorder:
-                                          OutlineInputBorder(
-                                            borderRadius:
-                                            BorderRadius.circular(16),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(16),
                                             borderSide: const BorderSide(
                                               color: AppColors.primary,
                                               width: 2,
                                             ),
                                           ),
                                           border: OutlineInputBorder(
-                                            borderRadius:
-                                            BorderRadius.circular(16),
+                                            borderRadius: BorderRadius.circular(16),
                                             borderSide: BorderSide.none,
                                           ),
                                         ),
                                       ),
                                     ),
                                     const SizedBox(height: 20),
-
-                                    // Unlock button (gradient)
                                     Container(
                                       width: double.infinity,
                                       height: 50,
                                       decoration: BoxDecoration(
-                                        borderRadius:
-                                        BorderRadius.circular(16),
+                                        borderRadius: BorderRadius.circular(16),
                                         gradient: isLoading
                                             ? null
                                             : const LinearGradient(
@@ -642,61 +685,50 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                             ? null
                                             : [
                                           BoxShadow(
-                                            color: AppColors.primary
-                                                .withOpacity(0.45),
+                                            color: AppColors.primary.withOpacity(0.45),
                                             blurRadius: 18,
-                                            offset:
-                                            const Offset(0, 8),
+                                            offset: const Offset(0, 8),
                                           ),
                                         ],
                                       ),
                                       child: ElevatedButton(
-                                        onPressed:
-                                        isLoading ? null : verifyPin,
+                                        onPressed: isLoading || isAuthenticating
+                                            ? null
+                                            : verifyPin,
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                          Colors.transparent,
-                                          disabledBackgroundColor:
-                                          Colors.transparent,
-                                          shadowColor:
-                                          Colors.transparent,
+                                          backgroundColor: Colors.transparent,
+                                          disabledBackgroundColor: Colors.transparent,
+                                          shadowColor: Colors.transparent,
                                           elevation: 0,
                                           shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                            BorderRadius.circular(16),
+                                            borderRadius: BorderRadius.circular(16),
                                           ),
                                         ),
                                         child: isLoading
                                             ? const SizedBox(
                                           height: 22,
                                           width: 22,
-                                          child:
-                                          CircularProgressIndicator(
-                                            color:
-                                            AppColors.textPrimary,
+                                          child: CircularProgressIndicator(
+                                            color: AppColors.textPrimary,
                                             strokeWidth: 2.5,
                                           ),
                                         )
                                             : const Row(
                                           mainAxisAlignment:
-                                          MainAxisAlignment
-                                              .center,
+                                          MainAxisAlignment.center,
                                           children: [
                                             Icon(
                                               Icons.lock_open_rounded,
                                               size: 20,
-                                              color: AppColors
-                                                  .buttonText,
+                                              color: AppColors.buttonText,
                                             ),
                                             SizedBox(width: 8),
                                             Text(
                                               "Unlock",
                                               style: TextStyle(
                                                 fontSize: 18,
-                                                color: AppColors
-                                                    .buttonText,
-                                                fontWeight:
-                                                FontWeight.bold,
+                                                color: AppColors.buttonText,
+                                                fontWeight: FontWeight.bold,
                                                 letterSpacing: 0.5,
                                               ),
                                             ),
@@ -704,7 +736,6 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                         ),
                                       ),
                                     ),
-
                                     if (_showFingerprintButton) ...[
                                       const SizedBox(height: 18),
                                       Row(
@@ -712,81 +743,62 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                                           Expanded(
                                             child: Container(
                                               height: 1,
-                                              color: AppColors
-                                                  .borderYellow
-                                                  .withOpacity(0.7),
+                                              color: AppColors.borderYellow.withOpacity(0.7),
                                             ),
                                           ),
                                           const Padding(
-                                            padding:
-                                            EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                            ),
+                                            padding: EdgeInsets.symmetric(horizontal: 12),
                                             child: Text(
                                               "or",
                                               style: TextStyle(
-                                                color: AppColors
-                                                    .textSecondary,
+                                                color: AppColors.textSecondary,
                                               ),
                                             ),
                                           ),
                                           Expanded(
                                             child: Container(
                                               height: 1,
-                                              color: AppColors
-                                                  .borderYellow
-                                                  .withOpacity(0.7),
+                                              color: AppColors.borderYellow.withOpacity(0.7),
                                             ),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: 18),
                                       OutlinedButton.icon(
-                                        onPressed: isAuthenticating
+                                        onPressed:
+                                        isAuthenticating || isLoading
                                             ? null
                                             : authenticateWithBiometrics,
                                         icon: isAuthenticating
                                             ? const SizedBox(
                                           height: 18,
                                           width: 18,
-                                          child:
-                                          CircularProgressIndicator(
+                                          child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color:
-                                            AppColors.primaryDark,
+                                            color: AppColors.primaryDark,
                                           ),
                                         )
                                             : const Icon(
                                           Icons.fingerprint,
-                                          color:
-                                          AppColors.primaryDark,
+                                          color: AppColors.primaryDark,
                                         ),
                                         label: const Text(
                                           "Unlock with Fingerprint",
                                           style: TextStyle(
-                                            color:
-                                            AppColors.textPrimary,
+                                            color: AppColors.textPrimary,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
-                                        style:
-                                        OutlinedButton.styleFrom(
-                                          backgroundColor: AppColors
-                                              .surface
-                                              .withOpacity(0.8),
-                                          minimumSize: const Size(
-                                            double.infinity,
-                                            50,
-                                          ),
+                                        style: OutlinedButton.styleFrom(
+                                          backgroundColor:
+                                          AppColors.surface.withOpacity(0.8),
+                                          minimumSize: const Size(double.infinity, 50),
                                           side: const BorderSide(
-                                            color:
-                                            AppColors.borderYellow,
+                                            color: AppColors.borderYellow,
                                             width: 1.4,
                                           ),
-                                          shape:
-                                          RoundedRectangleBorder(
-                                            borderRadius:
-                                            BorderRadius.circular(16),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(16),
                                           ),
                                         ),
                                       ),
@@ -798,10 +810,7 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 18),
-
-                      // Small security hint chip
                       _reveal(
                         begin: 0.6,
                         end: 1.0,
@@ -811,12 +820,10 @@ class _VerifyPinScreenState extends State<VerifyPinScreen>
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceYellow
-                                .withOpacity(0.7),
+                            color: AppColors.surfaceYellow.withOpacity(0.7),
                             borderRadius: BorderRadius.circular(30),
                             border: Border.all(
-                              color:
-                              AppColors.borderYellow.withOpacity(0.7),
+                              color: AppColors.borderYellow.withOpacity(0.7),
                             ),
                           ),
                           child: const Row(

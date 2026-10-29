@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:planify/models/Task.dart';
 import 'package:planify/database_helper/DatabaseHelper.dart';
@@ -51,6 +50,70 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     super.dispose();
   }
 
+  // ── Visual helpers ───────────────────────────────────────────
+  Color _priorityColor(String p) {
+    switch (p) {
+      case 'High':
+        return const Color(0xFFE53935);
+      case 'Low':
+        return const Color(0xFF43A047);
+      default:
+        return const Color(0xFFFB8C00);
+    }
+  }
+
+  List<BoxShadow> get _softShadow => [
+    BoxShadow(
+      color: AppColors.shadow,
+      blurRadius: 12,
+      offset: const Offset(0, 4),
+    ),
+  ];
+
+  Widget _sheetHandle() {
+    return Container(
+      margin: const EdgeInsets.only(top: 10, bottom: 6),
+      width: 40,
+      height: 4,
+      decoration: BoxDecoration(
+        color: kTextGrey.withOpacity(0.35),
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+  }
+
+  Widget _sheetTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: kTextDark,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.1,
+          color: kTextGrey.withOpacity(0.9),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -71,7 +134,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => _buildOptionSheet(['Low', 'Medium', 'High'], _priority),
     );
     if (picked != null) setState(() => _priority = picked);
@@ -87,37 +150,86 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     final picked = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ...names.map(
-                  (o) => ListTile(
-                title: Text(o),
-                trailing: o == _category
-                    ? const Icon(Icons.check, color: kPrimaryYellow)
-                    : null,
-                onTap: () => Navigator.pop(context, o),
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(
-                Icons.add_circle_outline,
-                color: kPrimaryYellow,
-              ),
-              title: const Text(
-                'New Category',
-                style: TextStyle(
-                  color: kPrimaryYellow,
-                  fontWeight: FontWeight.w600,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _sheetHandle(),
+              _sheetTitle('Select Category'),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: names
+                        .map(
+                          (o) => ListTile(
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: kPrimaryYellow.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.folder_outlined,
+                            size: 18,
+                            color: kPrimaryYellow,
+                          ),
+                        ),
+                        title: Text(
+                          o,
+                          style: TextStyle(
+                            color: kTextDark,
+                            fontWeight: o == _category
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        trailing: o == _category
+                            ? const Icon(Icons.check_circle,
+                            color: kPrimaryYellow)
+                            : null,
+                        onTap: () => Navigator.pop(context, o),
+                      ),
+                    )
+                        .toList(),
+                  ),
                 ),
               ),
-              onTap: () => Navigator.pop(context, _kAddNewCategorySentinel),
-            ),
-          ],
+              const Divider(height: 1),
+              ListTile(
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: kPrimaryYellow.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.add_circle_outline,
+                    size: 18,
+                    color: kPrimaryYellow,
+                  ),
+                ),
+                title: const Text(
+                  'New Category',
+                  style: TextStyle(
+                    color: kPrimaryYellow,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onTap: () => Navigator.pop(context, _kAddNewCategorySentinel),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -147,16 +259,39 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         return AlertDialog(
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16)),
-          title: const Text('New Category'),
+              borderRadius: BorderRadius.circular(20)),
+          title: const Text(
+            'New Category',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: kTextDark,
+            ),
+          ),
           content: TextField(
             controller: controller,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'e.g. Fitness, Finance, Travel',
+              hintStyle: const TextStyle(color: kTextGrey, fontSize: 14),
+              prefixIcon: const Icon(Icons.folder_outlined,
+                  color: kPrimaryYellow, size: 20),
+              filled: true,
+              fillColor: kBg,
+              contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                const BorderSide(color: kPrimaryYellow, width: 1.5),
+              ),
             ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -169,6 +304,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: kPrimaryYellow,
                 foregroundColor: AppColors.buttonText,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: () async {
                 final trimmed = controller.text.trim();
@@ -207,17 +346,40 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: options
-            .map(
-              (o) => ListTile(
-            title: Text(o),
-            trailing: o == selected
-                ? const Icon(Icons.check, color: kPrimaryYellow)
-                : null,
-            onTap: () => Navigator.pop(context, o),
+        children: [
+          _sheetHandle(),
+          _sheetTitle('Select Priority'),
+          ...options.map(
+                (o) => ListTile(
+              leading: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: _priorityColor(o).withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.flag_rounded,
+                  size: 18,
+                  color: _priorityColor(o),
+                ),
+              ),
+              title: Text(
+                o,
+                style: TextStyle(
+                  color: kTextDark,
+                  fontWeight:
+                  o == selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+              trailing: o == selected
+                  ? const Icon(Icons.check_circle, color: kPrimaryYellow)
+                  : null,
+              onTap: () => Navigator.pop(context, o),
+            ),
           ),
-        )
-            .toList(),
+          const SizedBox(height: 8),
+        ],
       ),
     );
   }
@@ -303,24 +465,30 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             _buildTopBar(),
             Expanded(
               child: ListView(
+                physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
                   const SizedBox(height: 8),
+                  _sectionLabel('Task details'),
                   _buildTextField(
                     controller: _titleController,
                     hint: 'Task title',
+                    icon: Icons.edit_outlined,
+                    bold: true,
                   ),
                   const SizedBox(height: 12),
                   _buildTextField(
                     controller: _descController,
                     hint: 'Task description (optional)',
+                    icon: Icons.notes_rounded,
                     maxLines: 3,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 22),
+                  _sectionLabel('Schedule & options'),
                   _buildOptionsCard(),
                   const SizedBox(height: 28),
                   _buildAddButton(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
@@ -339,32 +507,49 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         children: [
           GestureDetector(
             onTap: () => Navigator.pop(context),
-            child: const Icon(
-              Icons.close,
-              color: kTextDark,
-              size: 26,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                shape: BoxShape.circle,
+                boxShadow: _softShadow,
+              ),
+              child: const Icon(
+                Icons.close,
+                color: kTextDark,
+                size: 20,
+              ),
             ),
           ),
           const Text(
             'Add New Task',
             style: TextStyle(
-              fontSize: 17,
+              fontSize: 18,
               fontWeight: FontWeight.bold,
               color: kTextDark,
+              letterSpacing: 0.2,
             ),
           ),
           GestureDetector(
             onTap: _saving ? null : _handleAddTask,
             child: Container(
-              width: 34,
-              height: 34,
-              decoration: const BoxDecoration(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
                 color: kPrimaryYellow,
                 shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: kPrimaryYellow.withOpacity(0.4),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: _saving
                   ? const Padding(
-                padding: EdgeInsets.all(8),
+                padding: EdgeInsets.all(10),
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
                   color: AppColors.buttonText,
@@ -373,7 +558,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   : const Icon(
                 Icons.check,
                 color: AppColors.buttonText,
-                size: 18,
+                size: 20,
               ),
             ),
           ),
@@ -386,34 +571,59 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   Widget _buildTextField({
     required TextEditingController controller,
     required String hint,
+    IconData? icon,
+    bool bold = false,
     int maxLines = 1,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 6,
-            offset: const Offset(0, 3),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: _softShadow,
+      ),
+      child: Row(
+        crossAxisAlignment:
+        maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          if (icon != null)
+            Padding(
+              padding: EdgeInsets.only(
+                left: 14,
+                top: maxLines > 1 ? 14 : 0,
+              ),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: kPrimaryYellow.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: kPrimaryYellow),
+              ),
+            ),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              maxLines: maxLines,
+              style: TextStyle(
+                fontSize: bold ? 15 : 14,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.normal,
+                color: kTextDark,
+              ),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: const TextStyle(
+                  color: kTextGrey,
+                  fontSize: 14,
+                  fontWeight: FontWeight.normal,
+                ),
+                border: InputBorder.none,
+                contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              ),
+            ),
           ),
         ],
-      ),
-      child: TextField(
-        controller: controller,
-        maxLines: maxLines,
-        style: const TextStyle(fontSize: 14, color: kTextDark),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: const TextStyle(
-            color: kTextGrey,
-            fontSize: 14,
-          ),
-          border: InputBorder.none,
-          contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        ),
       ),
     );
   }
@@ -423,47 +633,49 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: _softShadow,
       ),
-      child: Column(
-        children: [
-          _buildOptionRow(
-            icon: Icons.calendar_today_outlined,
-            label: 'Date',
-            value: _formattedDate,
-            onTap: _pickDate,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            children: [
+              _buildOptionRow(
+                icon: Icons.calendar_today_outlined,
+                label: 'Date',
+                value: _formattedDate,
+                onTap: _pickDate,
+              ),
+              _divider(),
+              _buildOptionRow(
+                icon: Icons.access_time,
+                label: 'Time',
+                value: _formattedTime,
+                onTap: _pickTime,
+              ),
+              _divider(),
+              _buildOptionRow(
+                icon: Icons.flag_outlined,
+                label: 'Priority',
+                value: _priority,
+                onTap: _pickPriority,
+                accent: _priorityColor(_priority),
+                showDot: true,
+              ),
+              _divider(),
+              _buildOptionRow(
+                icon: Icons.folder_outlined,
+                label: 'Category',
+                value: _category,
+                onTap: _pickCategory,
+              ),
+              _divider(),
+              _buildReminderRow(),
+            ],
           ),
-          _divider(),
-          _buildOptionRow(
-            icon: Icons.access_time,
-            label: 'Time',
-            value: _formattedTime,
-            onTap: _pickTime,
-          ),
-          _divider(),
-          _buildOptionRow(
-            icon: Icons.flag_outlined,
-            label: 'Priority',
-            value: _priority,
-            onTap: _pickPriority,
-          ),
-          _divider(),
-          _buildOptionRow(
-            icon: Icons.folder_outlined,
-            label: 'Category',
-            value: _category,
-            onTap: _pickCategory,
-          ),
-          _divider(),
-          _buildReminderRow(),
-        ],
+        ),
       ),
     );
   }
@@ -471,37 +683,80 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   Widget _divider() => Divider(
     height: 1,
     thickness: 1,
+    indent: 66,
     color: AppColors.divider,
   );
+
+  Widget _iconChip(IconData icon, Color color) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Icon(icon, size: 19, color: color),
+    );
+  }
 
   Widget _buildOptionRow({
     required IconData icon,
     required String label,
     required String value,
     required VoidCallback onTap,
+    Color accent = kPrimaryYellow,
+    bool showDot = false,
   }) {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: kPrimaryYellow),
+            _iconChip(icon, accent),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
                   color: kTextDark,
                 ),
               ),
             ),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 13,
-                color: kTextGrey,
+            Container(
+              padding:
+              const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: showDot
+                    ? accent.withOpacity(0.12)
+                    : kBg,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showDot) ...[
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: showDot ? accent : kTextDark,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 4),
@@ -518,20 +773,17 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   Widget _buildReminderRow() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          const Icon(
-            Icons.notifications_none,
-            size: 20,
-            color: kPrimaryYellow,
-          ),
+          _iconChip(Icons.notifications_none, kPrimaryYellow),
           const SizedBox(width: 14),
           const Expanded(
             child: Text(
               'Reminder',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w500,
                 color: kTextDark,
               ),
             ),
@@ -549,9 +801,21 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   // ---------- Add Task button ----------
   Widget _buildAddButton() {
-    return SizedBox(
+    return Container(
       width: double.infinity,
-      height: 54,
+      height: 56,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: _saving
+            ? []
+            : [
+          BoxShadow(
+            color: kPrimaryYellow.withOpacity(0.4),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: ElevatedButton(
         onPressed: _saving ? null : _handleAddTask,
         style: ElevatedButton.styleFrom(
@@ -559,7 +823,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           foregroundColor: AppColors.buttonText,
           disabledBackgroundColor: AppColors.buttonDisabled,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
           elevation: 0,
         ),
@@ -572,13 +836,22 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             color: AppColors.buttonText,
           ),
         )
-            : const Text(
-          'Add Task',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.buttonText,
-          ),
+            : Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.add_task_rounded,
+                size: 20, color: AppColors.buttonText),
+            SizedBox(width: 8),
+            Text(
+              'Add Task',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.buttonText,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -601,6 +874,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       builder: (context) {
         return AlertDialog(
           backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20)),
           title: const Text("Enable Reminders"),
           content: const Text(
             "Planify uses notifications to remind you about your upcoming tasks.",
@@ -617,6 +892,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.buttonText,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: () => Navigator.pop(context, true),
               child: const Text("Allow"),

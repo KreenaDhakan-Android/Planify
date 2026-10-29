@@ -25,10 +25,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   Future<void> loadData() async {
-    final categories = await DatabaseHelper.instance.getAllCategories();
-    final allCount = await DatabaseHelper.instance.getTotalTaskCount();
+    final categories =
+    await DatabaseHelper.instance.getAllCategories();
+
+    final allCount =
+    await DatabaseHelper.instance.getTotalTaskCount();
 
     final counts = <String, int>{};
+
     for (final cat in categories) {
       counts[cat.name] =
       await DatabaseHelper.instance.getCategoryCount(cat.name);
@@ -45,113 +49,24 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   Future<void> _showAddCategoryDialog() async {
-    final controller = TextEditingController();
-
     final name = await showDialog<String>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Text(
-            'New Category',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            style: const TextStyle(color: AppColors.textPrimary),
-            decoration: InputDecoration(
-              hintText: 'e.g. Fitness, Finance, Travel',
-              hintStyle: const TextStyle(color: AppColors.textLight),
-              filled: true,
-              fillColor: AppColors.background,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(
-                  color: AppColors.primary,
-                  width: 1.5,
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.buttonPrimary,
-                foregroundColor: AppColors.buttonText,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () async {
-                final trimmed = controller.text.trim();
-
-                if (trimmed.isEmpty) return;
-
-                final exists =
-                await DatabaseHelper.instance.categoryExists(trimmed);
-
-                if (exists) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('That category already exists'),
-                      ),
-                    );
-                  }
-                  return;
-                }
-
-                await DatabaseHelper.instance.insertCategory(trimmed);
-
-                if (context.mounted) {
-                  Navigator.pop(context, trimmed);
-                }
-              },
-              child: const Text(
-                'Add',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const _AddCategoryDialog(),
     );
 
-    controller.dispose();
+    if (!mounted) return;
 
     if (name != null && name.isNotEmpty) {
-      loadData();
+      await loadData();
     }
   }
 
   Future<void> _confirmDeleteCategory(Category category) async {
+    if (category.isDefault) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(
@@ -165,18 +80,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ),
           ),
           content: Text(
-            'Delete "${category.name}"? Tasks already in this category will keep it, '
-                'but it will no longer appear in your category list.',
+            'Delete "${category.name}"? Tasks already in this category '
+                'will keep it, but it will no longer appear in your category list.',
             style: const TextStyle(
               color: AppColors.textSecondary,
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
               child: const Text(
                 'Cancel',
-                style: TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             ElevatedButton(
@@ -188,7 +107,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
               child: const Text('Delete'),
             ),
           ],
@@ -198,7 +119,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
     if (confirmed == true) {
       await DatabaseHelper.instance.deleteCategory(category.name);
-      loadData();
+      await loadData();
     }
   }
 
@@ -246,7 +167,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       )
           : ListView.builder(
         padding: const EdgeInsets.all(18),
-        // +1 for the synthetic "All Tasks" entry at the top
         itemCount: _categories.length + 1,
         itemBuilder: (context, index) {
           final bool isAllTasks = index == 0;
@@ -266,8 +186,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           final int count =
           isAllTasks ? _allCount : (_counts[title] ?? 0);
 
-          final bool isDefault =
-          isAllTasks ? true : _categories[index - 1].isDefault;
+          final bool isDefault = isAllTasks
+              ? true
+              : _categories[index - 1].isDefault;
 
           final Category? category =
           isAllTasks ? null : _categories[index - 1];
@@ -278,12 +199,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               await Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => CategoryTaskScreen(category: title),
+                  builder: (_) => CategoryTaskScreen(
+                    category: title,
+                  ),
                 ),
               );
 
-              // Refresh counts when returning from CategoryTaskScreen
-              loadData();
+              await loadData();
             },
             onLongPress: (!isDefault && category != null)
                 ? () => _confirmDeleteCategory(category)
@@ -327,6 +249,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       ),
                     ),
                   ),
+
+                  // Delete button for custom categories only.
+                  if (!isDefault && category != null)
+                    IconButton(
+                      tooltip: 'Delete category',
+                      onPressed: () {
+                        _confirmDeleteCategory(category);
+                      },
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: AppColors.error,
+                        size: 22,
+                      ),
+                    ),
+
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -350,6 +287,175 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+// Separate dialog widget manages its own TextEditingController lifecycle.
+class _AddCategoryDialog extends StatefulWidget {
+  const _AddCategoryDialog();
+
+  @override
+  State<_AddCategoryDialog> createState() =>
+      _AddCategoryDialogState();
+}
+
+class _AddCategoryDialogState extends State<_AddCategoryDialog> {
+  late final TextEditingController _controller;
+  bool _isAdding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addCategory() async {
+    final trimmed = _controller.text.trim();
+
+    if (trimmed.isEmpty || _isAdding) return;
+
+    setState(() {
+      _isAdding = true;
+    });
+
+    try {
+      final exists =
+      await DatabaseHelper.instance.categoryExists(trimmed);
+
+      if (!mounted) return;
+
+      if (exists) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('That category already exists'),
+          ),
+        );
+
+        setState(() {
+          _isAdding = false;
+        });
+        return;
+      }
+
+      await DatabaseHelper.instance.insertCategory(trimmed);
+
+      if (!mounted) return;
+
+      Navigator.of(context).pop(trimmed);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isAdding = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to add category: $e'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      title: const Text(
+        'New Category',
+        style: TextStyle(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        enabled: !_isAdding,
+        textCapitalization: TextCapitalization.words,
+        style: const TextStyle(
+          color: AppColors.textPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: 'e.g. Fitness, Finance, Travel',
+          hintStyle: const TextStyle(
+            color: AppColors.textLight,
+          ),
+          filled: true,
+          fillColor: AppColors.background,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: AppColors.border,
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: AppColors.border,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: AppColors.primary,
+              width: 1.5,
+            ),
+          ),
+        ),
+        onSubmitted: (_) => _addCategory(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isAdding
+              ? null
+              : () {
+            Navigator.of(context).pop();
+          },
+          child: const Text(
+            'Cancel',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.buttonPrimary,
+            foregroundColor: AppColors.buttonText,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: _isAdding ? null : _addCategory,
+          child: _isAdding
+              ? const SizedBox(
+            height: 18,
+            width: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.buttonText,
+            ),
+          )
+              : const Text(
+            'Add',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
