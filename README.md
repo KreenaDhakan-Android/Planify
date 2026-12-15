@@ -1,17 +1,36 @@
-# planify
+# 📋 Planify – Task Management App
 
-A new Flutter project.
+Planify is a Flutter-based task management application designed to help users organize their daily tasks and notes in one place. It provides a simple and user-friendly interface to manage everyday activities efficiently.
 
-## Getting Started
+## ✨ Features
 
-This project is a starting point for a Flutter application.
+- **Task Management:** Add, edit, and delete tasks.
+- **Task Completion:** Mark tasks as completed.
+- **Pin Tasks:** Pin important tasks for quick access.
+- **Calendar:** View and organize tasks by date.
+- **Statistics:** Track task completion progress.
+- **Notes Management:** Create, edit, and delete personal notes.
+- **PIN Authentication:** Secure the application with a PIN.
+- **Biometric Authentication:** Optional fingerprint authentication.
+- **Notifications:** Get reminders for upcoming tasks.
 
-A few resources to get you started if this is your first Flutter project:
+## 🛠️ Technologies Used
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- Flutter
+- Dart
+- SQLite (Sqflite)
+- SharedPreferences
+- Flutter Secure Storage
+- Local Notifications
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+
+
+## 🎯 Purpose
+
+This project was developed to strengthen my Flutter development skills and gain practical experience in building mobile applications, managing local databases, handling application state, and implementing authentication features.
+
+---
+
+**Developed by Kreena Dhakan**
+
+*Flutter Developer | Always Learning, Always Building.*
